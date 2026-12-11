@@ -9,7 +9,7 @@ under those documents.
 Edge model (v1, ADR-0001):
 - ``NEXT``: consecutive paragraphs inside one document, directed.
 - ``COOCCURRENCE``: undirected pair sharing a distinctive token
-  (length >= 4, document frequency <= ``MAX_COOCCURRENCE_DF``).
+  (length >= 4, appears in at most ~10% of live chunks).
 """
 from __future__ import annotations
 
@@ -22,8 +22,10 @@ from graphrag_rt.index import Index
 from graphrag_rt.models import Chunk, Edge, EdgeKind
 from graphrag_rt.text import tokenize
 
-MAX_COOCCURRENCE_DF = 50
 MIN_TOKEN_LEN = 4
+# A token is "distinctive" when it appears in at most 10% of live chunks
+# (floor of 2), so template vocabulary never links chunks.
+DISTINCTIVE_DF_RATIO = 10
 
 _PARA_SPLIT = re.compile(r"\n\s*\n")
 
@@ -137,8 +139,9 @@ def ingest_document(
 
 
 def _distinctive_tokens(index: Index, chunk: Chunk) -> set[str]:
+    max_df = max(2, index.doc_count() // DISTINCTIVE_DF_RATIO)
     return {
         t
         for t in set(tokenize(chunk.text))
-        if len(t) >= MIN_TOKEN_LEN and len(index.postings(t)) <= MAX_COOCCURRENCE_DF
+        if len(t) >= MIN_TOKEN_LEN and len(index.postings(t)) <= max_df
     }

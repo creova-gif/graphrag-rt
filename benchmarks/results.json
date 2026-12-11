@@ -1,0 +1,18 @@
+{
+  "tier": "synthetic",
+  "seed": 7,
+  "queries": 20,
+  "top_k": 5,
+  "hybrid": {
+    "recall_at_k": 0.9,
+    "mrr": 0.75
+  },
+  "vector_only": {
+    "recall_at_k": 0.5,
+    "mrr": 1.0
+  },
+  "latency_ms": {
+    "reindex_p95": 0.14458299983743927,
+    "query_p95": 0.7752500000606233
+  }
+}

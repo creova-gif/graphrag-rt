@@ -9,16 +9,17 @@ moats:
   - id: MOAT-1
     name: Paragraph-diff incremental indexing
     claim: "Edits re-index only changed chunks; superseded edges get valid_to."
-    maturity: M0
+    maturity: M2
     evidence:
-      - "planned: tests/test_ingest.py unchanged-chunk reuse + supersession assertions"
-      - "planned: benchmarks/incremental_index.py p95 < 100ms on seeded corpus"
+      - "tests/test_ingest.py: 8 cases covering reuse, supersession, shared-chunk survival, reorder"
+      - "benchmarks/results.json (tier=synthetic): reindex_p95 0.145ms vs 100ms moat bar, seed=7"
   - id: MOAT-2
     name: Hybrid RRF retrieval
     claim: "RRF over BM25, dense cosine, and 2-hop graph PageRank beats plain vector RAG on multi-hop + contradictory-update queries."
-    maturity: M0
+    maturity: M2
     evidence:
-      - "planned: benchmarks/multi_hop.py 20-query seeded suite vs vector-only baseline"
+      - "tests/test_retrieve.py: 6 cases incl. multi-hop graph-channel carry and contradictory-update freshness"
+      - "benchmarks/results.json (tier=synthetic): recall@5 hybrid 0.9 vs vector-only 0.5, seed=7, 20 queries"
   - id: MOAT-3
     name: Pre-retrieval document ACLs
     claim: "ee/ filter yields 0% unauthorized chunk leakage, fail-closed."

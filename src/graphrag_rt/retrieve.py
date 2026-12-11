@@ -32,6 +32,9 @@ class ScoredChunk(BaseModel, frozen=True):
     channels: dict[str, float]
 
 
+ALL_CHANNELS: tuple[str, ...] = ("bm25", "cosine", "graph")
+
+
 def retrieve(
     index: Index,
     embedder: EmbeddingProvider,
@@ -39,33 +42,32 @@ def retrieve(
     *,
     top_k: int = 10,
     at: float | None = None,
+    channels: tuple[str, ...] = ALL_CHANNELS,
 ) -> list[ScoredChunk]:
     live = index.chunks(at=at)
     live_ids = {c.sha256 for c in live}
     if not live_ids:
         return []
 
-    terms = tokenize(query)
-    bm25 = _bm25(index, terms, live_ids)
-    vec = _cosine(index, embedder, query, live_ids)
-    seeds = _seed_set(bm25, vec)
-    graph = _pagerank(index, seeds, live_ids, at)
+    scores: dict[str, dict[str, float]] = {}
+    if "bm25" in channels:
+        scores["bm25"] = _bm25(index, tokenize(query), live_ids)
+    if "cosine" in channels:
+        scores["cosine"] = _cosine(index, embedder, query, live_ids)
+    if "graph" in channels:
+        seeds = _seed_set(
+            scores.get("bm25", {}), scores.get("cosine", {})
+        )
+        scores["graph"] = _pagerank(index, seeds, live_ids, at)
 
-    fused = _rrf({"bm25": bm25, "cosine": vec, "graph": graph})
+    fused = _rrf(scores)
     by_id = {c.sha256: c for c in live}
     ranked = sorted(fused.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
     return [
         ScoredChunk(
             chunk=by_id[cid],
             score=score,
-            channels={
-                name: scores.get(cid, 0.0)
-                for name, scores in (
-                    ("bm25", bm25),
-                    ("cosine", vec),
-                    ("graph", graph),
-                )
-            },
+            channels={name: s.get(cid, 0.0) for name, s in scores.items()},
         )
         for cid, score in ranked
     ]
