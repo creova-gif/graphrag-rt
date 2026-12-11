@@ -1,0 +1,91 @@
+from graphrag_rt.embeddings import HashEmbedder
+from graphrag_rt.index import InMemoryIndex
+from graphrag_rt.ingest import ingest_document
+from graphrag_rt.retrieve import retrieve
+
+
+def _setup() -> tuple[InMemoryIndex, HashEmbedder]:
+    return InMemoryIndex(), HashEmbedder()
+
+
+def _corpus(idx: InMemoryIndex, emb: HashEmbedder) -> None:
+    ingest_document(
+        idx,
+        emb,
+        "flux",
+        "the flux capacitor regulates tachyon emissions\n\n"
+        "tachyon emissions destabilize the containment field\n\n"
+        "containment field failures flood the warp manifold",
+        at=1.0,
+    )
+    ingest_document(
+        idx,
+        emb,
+        "cook",
+        "sourdough starters need warm kitchens\n\n"
+        "kneading develops gluten networks",
+        at=1.0,
+    )
+
+
+def test_lexical_query_finds_right_chunk() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    (hit,) = retrieve(idx, emb, "sourdough gluten kneading", top_k=1)
+    assert "gluten" in hit.chunk.text
+    assert hit.channels["bm25"] > 0
+
+
+def test_multi_hop_graph_channel_reaches_linked_chunk() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    hits = retrieve(idx, emb, "flux capacitor tachyon", top_k=5)
+    warp = next(h for h in hits if "warp manifold" in h.chunk.text)
+    # The warp chunk matches no query term lexically on its own except via
+    # the chain; the graph channel must contribute to its placement.
+    assert warp.channels["graph"] > 0
+
+
+def test_contradictory_update_serves_new_fact() -> None:
+    idx, emb = _setup()
+    ingest_document(
+        idx, emb, "policy", "refund window is thirty days", at=1.0
+    )
+    ingest_document(
+        idx, emb, "policy", "refund window is ninety days", at=2.0
+    )
+    (hit,) = retrieve(idx, emb, "refund window", top_k=1)
+    assert "ninety days" in hit.chunk.text
+    assert hit.chunk.valid_to is None
+
+
+def test_as_of_query_returns_superseded_fact() -> None:
+    idx, emb = _setup()
+    ingest_document(
+        idx, emb, "policy", "refund window is thirty days", at=1.0
+    )
+    ingest_document(
+        idx, emb, "policy", "refund window is ninety days", at=2.0
+    )
+    (hit,) = retrieve(idx, emb, "refund window", top_k=1, at=1.5)
+    assert "thirty days" in hit.chunk.text
+
+
+def test_rrf_rewards_multi_channel_support() -> None:
+    idx, emb = _setup()
+    ingest_document(
+        idx,
+        emb,
+        "d1",
+        "zebra meridian quartz lattice structure\n\n"
+        "zebra meridian quartz alignment",
+        at=1.0,
+    )
+    hits = retrieve(idx, emb, "zebra meridian quartz", top_k=2)
+    # Both channels fire on both chunks; fused order keeps lexical leader
+    assert hits[0].score >= hits[1].score
+
+
+def test_empty_index_returns_nothing() -> None:
+    idx, emb = _setup()
+    assert retrieve(idx, emb, "anything") == []

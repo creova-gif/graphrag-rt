@@ -1,0 +1,168 @@
+"""Hybrid retrieval: RRF fusion over BM25, dense cosine, and 2-hop
+personalized PageRank (TASKS.md item 2).
+
+Each channel produces a ranking over index chunks; reciprocal-rank fusion
+combines them. ``at`` projects the index to a past point in time, so a
+query can retrieve the facts that were current then.
+"""
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+
+from pydantic import BaseModel
+
+from graphrag_rt.embeddings import EmbeddingProvider
+from graphrag_rt.index import Index
+from graphrag_rt.models import Chunk
+from graphrag_rt.text import tokenize
+
+BM25_K1 = 1.5
+BM25_B = 0.75
+RRF_K = 60.0
+PPR_DAMPING = 0.85
+PPR_ITERS = 20
+GRAPH_SEED_TOP = 8
+GRAPH_HOPS = 2
+
+
+class ScoredChunk(BaseModel, frozen=True):
+    chunk: Chunk
+    score: float
+    channels: dict[str, float]
+
+
+def retrieve(
+    index: Index,
+    embedder: EmbeddingProvider,
+    query: str,
+    *,
+    top_k: int = 10,
+    at: float | None = None,
+) -> list[ScoredChunk]:
+    live = index.chunks(at=at)
+    live_ids = {c.sha256 for c in live}
+    if not live_ids:
+        return []
+
+    terms = tokenize(query)
+    bm25 = _bm25(index, terms, live_ids)
+    vec = _cosine(index, embedder, query, live_ids)
+    seeds = _seed_set(bm25, vec)
+    graph = _pagerank(index, seeds, live_ids, at)
+
+    fused = _rrf({"bm25": bm25, "cosine": vec, "graph": graph})
+    by_id = {c.sha256: c for c in live}
+    ranked = sorted(fused.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
+    return [
+        ScoredChunk(
+            chunk=by_id[cid],
+            score=score,
+            channels={
+                name: scores.get(cid, 0.0)
+                for name, scores in (
+                    ("bm25", bm25),
+                    ("cosine", vec),
+                    ("graph", graph),
+                )
+            },
+        )
+        for cid, score in ranked
+    ]
+
+
+def _bm25(
+    index: Index, terms: list[str], live_ids: set[str]
+) -> dict[str, float]:
+    n = max(len(live_ids), 1)
+    avgdl = max(index.avg_chunk_len(), 1e-9)
+    scores: dict[str, float] = {}
+    for term in set(terms):
+        df = sum(1 for cid in index.postings(term) if cid in live_ids)
+        if df == 0:
+            continue
+        idf = math.log((n - df + 0.5) / (df + 0.5) + 1.0)
+        for cid, tf in index.postings(term).items():
+            if cid not in live_ids:
+                continue
+            dl = max(index.chunk_len(cid), 1)
+            scores[cid] = scores.get(cid, 0.0) + idf * (
+                tf * (BM25_K1 + 1)
+            ) / (tf + BM25_K1 * (1 - BM25_B + BM25_B * dl / avgdl))
+    return scores
+
+
+def _cosine(
+    index: Index,
+    embedder: EmbeddingProvider,
+    query: str,
+    live_ids: set[str],
+) -> dict[str, float]:
+    (q,) = embedder.embed([query])
+    out: dict[str, float] = {}
+    for cid in live_ids:
+        v = index.vector(cid)
+        if v is None:
+            continue
+        out[cid] = sum(a * b for a, b in zip(q, v, strict=True))
+    return out
+
+
+def _seed_set(
+    bm25: Mapping[str, float], vec: Mapping[str, float]
+) -> dict[str, float]:
+    """Top candidates from lexical+dense channels seed the graph walk."""
+    merged: dict[str, float] = {}
+    for source in (bm25, vec):
+        ranked = sorted(source.items(), key=lambda kv: kv[1], reverse=True)
+        for rank, (cid, s) in enumerate(ranked[:GRAPH_SEED_TOP]):
+            merged[cid] = max(merged.get(cid, 0.0), s / (rank + 1))
+    return merged
+
+
+def _pagerank(
+    index: Index,
+    seeds: Mapping[str, float],
+    live_ids: set[str],
+    at: float | None,
+) -> dict[str, float]:
+    """Personalized PageRank restricted to the seeds' 2-hop neighborhood."""
+    adj: dict[str, set[str]] = {cid: set() for cid in live_ids}
+    for e in index.edges(at=at):
+        if e.src in live_ids and e.dst in live_ids:
+            adj[e.src].add(e.dst)
+            adj[e.dst].add(e.src)
+
+    seeds = {c: s for c, s in seeds.items() if c in live_ids and s > 0}
+    if not seeds:
+        return {}
+
+    neigh = set(seeds)
+    frontier = set(seeds)
+    for _ in range(GRAPH_HOPS):
+        frontier = {w for u in frontier for w in adj[u]} - neigh
+        neigh |= frontier
+
+    total = sum(seeds.values())
+    teleport = {c: s / total for c, s in seeds.items()}
+    rank = {c: teleport.get(c, 0.0) for c in neigh}
+    for _ in range(PPR_ITERS):
+        nxt = {c: (1 - PPR_DAMPING) * teleport.get(c, 0.0) for c in neigh}
+        for u in neigh:
+            out = adj[u] & neigh
+            if not out:
+                continue
+            share = PPR_DAMPING * rank.get(u, 0.0) / len(out)
+            for w in out:
+                nxt[w] += share
+        rank = nxt
+    return rank
+
+
+def _rrf(channels: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
+    fused: dict[str, float] = {}
+    for scores in channels.values():
+        ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+        for rank, (cid, _s) in enumerate(ranked, start=1):
+            fused[cid] = fused.get(cid, 0.0) + 1.0 / (RRF_K + rank)
+    return fused
