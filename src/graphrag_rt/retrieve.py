@@ -65,7 +65,7 @@ def retrieve(
 
     fused = _rrf(scores)
     by_id = {c.sha256: c for c in live}
-    ranked = sorted(fused.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
+    ranked = sorted(fused.items(), key=lambda kv: (-kv[1], kv[0]))[:top_k]
     hits = [
         ScoredChunk(
             chunk=by_id[cid],
@@ -126,7 +126,7 @@ def _cosine(
 ) -> dict[str, float]:
     (q,) = embedder.embed([query])
     out: dict[str, float] = {}
-    for cid in live_ids:
+    for cid in sorted(live_ids):
         v = index.vector(cid)
         if v is None:
             continue
@@ -140,7 +140,9 @@ def _seed_set(
     """Top candidates from lexical+dense channels seed the graph walk."""
     merged: dict[str, float] = {}
     for source in (bm25, vec):
-        ranked = sorted(source.items(), key=lambda kv: kv[1], reverse=True)
+        ranked = sorted(
+            source.items(), key=lambda kv: (-kv[1], kv[0])
+        )
         for rank, (cid, s) in enumerate(ranked[:GRAPH_SEED_TOP]):
             merged[cid] = max(merged.get(cid, 0.0), s / (rank + 1))
     return merged
@@ -174,12 +176,12 @@ def _pagerank(
     rank = {c: teleport.get(c, 0.0) for c in neigh}
     for _ in range(PPR_ITERS):
         nxt = {c: (1 - PPR_DAMPING) * teleport.get(c, 0.0) for c in neigh}
-        for u in neigh:
+        for u in sorted(neigh):
             out = adj[u] & neigh
             if not out:
                 continue
             share = PPR_DAMPING * rank.get(u, 0.0) / len(out)
-            for w in out:
+            for w in sorted(out):
                 nxt[w] += share
         rank = nxt
     return rank
@@ -188,7 +190,7 @@ def _pagerank(
 def _rrf(channels: Mapping[str, Mapping[str, float]]) -> dict[str, float]:
     fused: dict[str, float] = {}
     for scores in channels.values():
-        ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
         for rank, (cid, _s) in enumerate(ranked, start=1):
             fused[cid] = fused.get(cid, 0.0) + 1.0 / (RRF_K + rank)
     return fused

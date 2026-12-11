@@ -19,7 +19,8 @@ moats:
     maturity: M2
     evidence:
       - "tests/test_retrieve.py: 6 cases incl. multi-hop graph-channel carry and contradictory-update freshness"
-      - "benchmarks/results.json (tier=synthetic): recall@5 hybrid 0.9 vs vector-only 0.5, seed=7, 20 queries"
+      - "benchmarks/results.json (tier=synthetic): recall@5 hybrid 0.9 vs vector-only 0.55, seed=7, 20 queries"
+      - "benchmarks/gate.py: CI regression gate vs committed baseline"
   - id: MOAT-3
     name: Pre-retrieval document ACLs
     claim: "ee/ filter yields 0% unauthorized chunk leakage, fail-closed."
