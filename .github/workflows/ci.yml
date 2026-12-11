@@ -11,3 +11,5 @@ jobs:
       - run: pip install pytest ruff mypy pydantic && ruff check src tests benchmarks ee && mypy src benchmarks ee && pytest
       - name: Benchmark regression gate
         run: PYTHONPATH=src python -m benchmarks.gate
+      - name: Open-core invariant (core passes without ee/)
+        run: mv ee /tmp/ee-check && pytest tests; code=$?; mv /tmp/ee-check ee; exit $code
