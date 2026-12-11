@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass
 from itertools import combinations, pairwise
 
+from graphrag_rt.audit import AuditJournal
 from graphrag_rt.embeddings import EmbeddingProvider
 from graphrag_rt.index import Index
 from graphrag_rt.models import Chunk, Edge, EdgeKind
@@ -50,6 +51,7 @@ def ingest_document(
     doc_id: str,
     text: str,
     at: float,
+    journal: AuditJournal | None = None,
 ) -> IngestReport:
     paragraphs = split_paragraphs(text)
     desired = [
@@ -128,7 +130,7 @@ def ingest_document(
     index.set_doc_membership(doc_id, desired_set)
 
     edges_after = {e.key() for e in index.edges()}
-    return IngestReport(
+    report = IngestReport(
         doc_id=doc_id,
         chunks_added=len(new_chunks),
         chunks_reused=len(desired_set & current_ids),
@@ -136,6 +138,18 @@ def ingest_document(
         edges_added=len(edges_after - edges_before),
         edges_superseded=len(edges_before - edges_after),
     )
+    if journal is not None:
+        journal.record(
+            "ingest",
+            at,
+            {
+                "doc_id": doc_id,
+                "added": str(report.chunks_added),
+                "reused": str(report.chunks_reused),
+                "superseded": str(report.chunks_superseded),
+            },
+        )
+    return report
 
 
 def _distinctive_tokens(index: Index, chunk: Chunk) -> set[str]:

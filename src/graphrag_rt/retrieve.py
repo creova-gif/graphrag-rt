@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel
 
+from graphrag_rt.audit import AuditJournal
 from graphrag_rt.embeddings import EmbeddingProvider
 from graphrag_rt.index import Index
 from graphrag_rt.models import Chunk
@@ -43,10 +44,12 @@ def retrieve(
     top_k: int = 10,
     at: float | None = None,
     channels: tuple[str, ...] = ALL_CHANNELS,
+    journal: AuditJournal | None = None,
 ) -> list[ScoredChunk]:
     live = index.chunks(at=at)
     live_ids = {c.sha256 for c in live}
     if not live_ids:
+        _log_query(journal, query, at, [])
         return []
 
     scores: dict[str, dict[str, float]] = {}
@@ -63,7 +66,7 @@ def retrieve(
     fused = _rrf(scores)
     by_id = {c.sha256: c for c in live}
     ranked = sorted(fused.items(), key=lambda kv: kv[1], reverse=True)[:top_k]
-    return [
+    hits = [
         ScoredChunk(
             chunk=by_id[cid],
             score=score,
@@ -71,6 +74,27 @@ def retrieve(
         )
         for cid, score in ranked
     ]
+    _log_query(journal, query, at, [h.chunk.sha256 for h in hits])
+    return hits
+
+
+def _log_query(
+    journal: AuditJournal | None,
+    query: str,
+    at: float | None,
+    hit_ids: list[str],
+) -> None:
+    if journal is None:
+        return
+    journal.record(
+        "query",
+        at if at is not None else -1.0,
+        {
+            "query": query,
+            "as_of": "current" if at is None else str(at),
+            "hits": ",".join(hit_ids),
+        },
+    )
 
 
 def _bm25(
