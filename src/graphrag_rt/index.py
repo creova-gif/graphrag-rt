@@ -1,0 +1,153 @@
+"""Index protocol and in-memory implementation (ADR-0001).
+
+Every record is kept as a list of versions. ``chunks()`` / ``edges()``
+project a point-in-time view: ``at=None`` means *current only*, ``at=t``
+means records valid at time ``t``. Supersession appends versions; nothing
+is deleted.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Protocol, TypeVar, runtime_checkable
+
+from graphrag_rt.models import Chunk, Edge
+from graphrag_rt.text import tokenize
+
+
+@runtime_checkable
+class Index(Protocol):
+    """Storage boundary. Retrieval and ingestion depend only on this."""
+
+    def upsert_chunk(self, chunk: Chunk, vector: tuple[float, ...]) -> None: ...
+    def supersede_chunks(self, chunk_ids: Iterable[str], valid_to: float) -> None: ...
+    def upsert_edge(self, edge: Edge) -> None: ...
+    def supersede_edges_touching(
+        self, chunk_ids: Iterable[str], valid_to: float
+    ) -> None: ...
+    def chunks(self, at: float | None = None) -> tuple[Chunk, ...]: ...
+    def edges(self, at: float | None = None) -> tuple[Edge, ...]: ...
+    def vector(self, chunk_id: str) -> tuple[float, ...] | None: ...
+    def postings(self, term: str) -> Mapping[str, int]: ...
+    def chunk_len(self, chunk_id: str) -> int: ...
+    def avg_chunk_len(self) -> float: ...
+    def doc_count(self) -> int: ...
+
+
+class _Versioned(Protocol):
+    @property
+    def valid_from(self) -> float: ...
+
+    @property
+    def valid_to(self) -> float | None: ...
+
+
+_V = TypeVar("_V", bound=_Versioned)
+
+
+def _valid_at(valid_from: float, valid_to: float | None, at: float | None) -> bool:
+    if at is None:
+        return valid_to is None
+    return valid_from <= at and (valid_to is None or valid_to > at)
+
+
+class InMemoryIndex:
+    """Versioned in-memory store behind the ``Index`` protocol."""
+
+    def __init__(self) -> None:
+        # Identity -> all versions, oldest first.
+        self._chunk_versions: dict[str, list[Chunk]] = {}
+        self._edge_versions: dict[tuple[str, str, str], list[Edge]] = {}
+        self._vectors: dict[str, tuple[float, ...]] = {}
+        # Content-derived stats are keyed by chunk id and never change:
+        # a superseded chunk keeps identical text, so its tf stays valid.
+        self._tf: dict[str, Counter[str]] = {}
+        self._postings: dict[str, dict[str, int]] = {}
+        self._len: dict[str, int] = {}
+
+    def upsert_chunk(self, chunk: Chunk, vector: tuple[float, ...]) -> None:
+        versions = self._chunk_versions.setdefault(chunk.sha256, [])
+        if versions and versions[-1].valid_to is None:
+            raise ValueError(f"chunk {chunk.sha256[:12]} already current")
+        versions.append(chunk)
+        self._vectors[chunk.sha256] = vector
+        if chunk.sha256 not in self._tf:
+            tf = Counter(tokenize(chunk.text))
+            self._tf[chunk.sha256] = tf
+            for term, count in tf.items():
+                self._postings.setdefault(term, {})[chunk.sha256] = count
+            self._len[chunk.sha256] = sum(tf.values())
+
+    def supersede_chunks(self, chunk_ids: Iterable[str], valid_to: float) -> None:
+        for cid in chunk_ids:
+            versions = self._chunk_versions.get(cid)
+            if not versions or versions[-1].valid_to is not None:
+                continue
+            versions.append(versions[-1].model_copy(update={"valid_to": valid_to}))
+
+    def upsert_edge(self, edge: Edge) -> None:
+        versions = self._edge_versions.setdefault(edge.key(), [])
+        if versions and versions[-1].valid_to is None:
+            raise ValueError(f"edge {edge.key()} already current")
+        versions.append(edge)
+
+    def supersede_edges_touching(
+        self, chunk_ids: Iterable[str], valid_to: float
+    ) -> None:
+        ids = set(chunk_ids)
+        for versions in self._edge_versions.values():
+            last = versions[-1]
+            if last.valid_to is None and (last.src in ids or last.dst in ids):
+                versions.append(last.model_copy(update={"valid_to": valid_to}))
+
+    def chunks(self, at: float | None = None) -> tuple[Chunk, ...]:
+        if at is None:
+            return tuple(
+                versions[-1]
+                for versions in self._chunk_versions.values()
+                if versions[-1].valid_to is None
+            )
+        return tuple(
+            versions[i]
+            for versions in self._chunk_versions.values()
+            if (i := self._version_index(versions, at)) is not None
+        )
+
+    @staticmethod
+    def _version_index(versions: Sequence[_V], at: float) -> int | None:
+        """Index of the version valid at ``at``, or None."""
+        for i, v in enumerate(versions):
+            if _valid_at(v.valid_from, v.valid_to, at):
+                return i
+        return None
+
+    def edges(self, at: float | None = None) -> tuple[Edge, ...]:
+        if at is None:
+            return tuple(
+                versions[-1]
+                for versions in self._edge_versions.values()
+                if versions[-1].valid_to is None
+            )
+        return tuple(
+            versions[i]
+            for versions in self._edge_versions.values()
+            if (i := self._version_index(versions, at)) is not None
+        )
+
+    def vector(self, chunk_id: str) -> tuple[float, ...] | None:
+        return self._vectors.get(chunk_id)
+
+    def postings(self, term: str) -> Mapping[str, int]:
+        return self._postings.get(term, {})
+
+    def chunk_len(self, chunk_id: str) -> int:
+        return self._len.get(chunk_id, 0)
+
+    def avg_chunk_len(self) -> float:
+        current = [cid for cid, vs in self._chunk_versions.items() if vs[-1].valid_to is None]
+        if not current:
+            return 0.0
+        return sum(self._len[c] for c in current) / len(current)
+
+    def doc_count(self) -> int:
+        return sum(1 for vs in self._chunk_versions.values() if vs[-1].valid_to is None)
