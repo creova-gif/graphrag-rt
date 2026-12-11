@@ -6,4 +6,5 @@
       (evidence: src/graphrag_rt/retrieve.py, tests/test_retrieve.py)
 - [x] Run 20-query multi-hop + contradictory-update benchmark vs. plain vector RAG
       (evidence: benchmarks/results.json — hybrid recall@5 0.9 vs vector-only 0.5, tier=synthetic)
-- [ ] Add ee/ pre-retrieval document ACL/RBAC filter test verifying 0% unauthorized chunk leaks
+- [x] Add ee/ pre-retrieval document ACL/RBAC filter test verifying 0% unauthorized chunk leaks
+      (evidence: ee/acl.py, tests/test_ee_acl.py — 7 cases incl. adversarial outranking, graph-walk severing, unlicensed deny-all)
