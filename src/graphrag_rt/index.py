@@ -22,9 +22,15 @@ class Index(Protocol):
     def upsert_chunk(self, chunk: Chunk, vector: tuple[float, ...]) -> None: ...
     def supersede_chunks(self, chunk_ids: Iterable[str], valid_to: float) -> None: ...
     def upsert_edge(self, edge: Edge) -> None: ...
+    def supersede_edges(
+        self, keys: Iterable[tuple[str, str, str]], valid_to: float
+    ) -> None: ...
     def supersede_edges_touching(
         self, chunk_ids: Iterable[str], valid_to: float
     ) -> None: ...
+    def doc_membership(self, doc_id: str) -> frozenset[str]: ...
+    def set_doc_membership(self, doc_id: str, chunk_ids: Iterable[str]) -> None: ...
+    def referring_docs(self, chunk_id: str) -> frozenset[str]: ...
     def chunks(self, at: float | None = None) -> tuple[Chunk, ...]: ...
     def edges(self, at: float | None = None) -> tuple[Edge, ...]: ...
     def vector(self, chunk_id: str) -> tuple[float, ...] | None: ...
@@ -64,6 +70,8 @@ class InMemoryIndex:
         self._tf: dict[str, Counter[str]] = {}
         self._postings: dict[str, dict[str, int]] = {}
         self._len: dict[str, int] = {}
+        # Current doc composition (not versioned; tracks live membership).
+        self._doc_membership: dict[str, set[str]] = {}
 
     def upsert_chunk(self, chunk: Chunk, vector: tuple[float, ...]) -> None:
         versions = self._chunk_versions.setdefault(chunk.sha256, [])
@@ -91,6 +99,14 @@ class InMemoryIndex:
             raise ValueError(f"edge {edge.key()} already current")
         versions.append(edge)
 
+    def supersede_edges(
+        self, keys: Iterable[tuple[str, str, str]], valid_to: float
+    ) -> None:
+        for key in keys:
+            versions = self._edge_versions.get(key)
+            if versions and versions[-1].valid_to is None:
+                versions.append(versions[-1].model_copy(update={"valid_to": valid_to}))
+
     def supersede_edges_touching(
         self, chunk_ids: Iterable[str], valid_to: float
     ) -> None:
@@ -99,6 +115,17 @@ class InMemoryIndex:
             last = versions[-1]
             if last.valid_to is None and (last.src in ids or last.dst in ids):
                 versions.append(last.model_copy(update={"valid_to": valid_to}))
+
+    def doc_membership(self, doc_id: str) -> frozenset[str]:
+        return frozenset(self._doc_membership.get(doc_id, ()))
+
+    def set_doc_membership(self, doc_id: str, chunk_ids: Iterable[str]) -> None:
+        self._doc_membership[doc_id] = set(chunk_ids)
+
+    def referring_docs(self, chunk_id: str) -> frozenset[str]:
+        return frozenset(
+            d for d, ids in self._doc_membership.items() if chunk_id in ids
+        )
 
     def chunks(self, at: float | None = None) -> tuple[Chunk, ...]:
         if at is None:
