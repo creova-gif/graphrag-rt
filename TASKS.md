@@ -16,3 +16,7 @@
       (evidence: evals/ablation.py, evals/results.json — bm25+graph recall 1.0 vs bm25 0.5, graph channel carries multi-hop; tier=synthetic)
 - [x] Add index snapshot/restore with integrity checksum and malformed-input hardening
       (evidence: src/graphrag_rt/index.py dump/load, tests/test_snapshot.py, tests/test_ingest.py — corrupted/truncated snapshots rejected, empty/whitespace/unicode ingest cases)
+- [x] Add reliability/failure-recovery eval suite
+      (evidence: evals/reliability.py, evals/reliability_results.json — 17/17 checks across 5 scenarios; tier=synthetic)
+- [x] Record experiment hypotheses, baselines, and negative findings in experiments/
+      (evidence: experiments/001–003 — df hairball, nondeterministic ranking, cosine noise)
