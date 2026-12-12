@@ -101,6 +101,32 @@ def test_reorder_updates_next_edges() -> None:
     assert src is not None
 
 
+def test_empty_text_supersedes_entire_doc() -> None:
+    idx, emb = _setup()
+    ingest_document(idx, emb, "d1", TEXT_V1, at=1.0)
+    rep = ingest_document(idx, emb, "d1", "", at=2.0)
+    assert rep.chunks_added == 0
+    assert rep.chunks_superseded == 3
+    assert idx.doc_count() == 0
+    assert idx.doc_membership("d1") == frozenset()
+
+
+def test_whitespace_only_text_is_empty() -> None:
+    idx, emb = _setup()
+    rep = ingest_document(idx, emb, "d1", "  \n\n \n \n\n  ", at=1.0)
+    assert rep.chunks_added == 0
+    assert idx.doc_count() == 0
+
+
+def test_unicode_paragraphs_round_trip() -> None:
+    idx, emb = _setup()
+    rep = ingest_document(
+        idx, emb, "d1", "héllo wörld ünïcode\n\nemoji para 🚀", at=1.0
+    )
+    assert rep.chunks_added == 2
+    assert idx.doc_count() == 2
+
+
 def test_cross_doc_cooccurrence_edge() -> None:
     idx, emb = _setup()
     ingest_document(idx, emb, "A", "the quilombo treaty anchors trade", at=1.0)

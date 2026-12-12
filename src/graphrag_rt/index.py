@@ -7,9 +7,11 @@ is deleted.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Protocol, TypeVar, runtime_checkable
+from typing import Any, Protocol, TypeVar, runtime_checkable
 
 from graphrag_rt.models import Chunk, Edge
 from graphrag_rt.text import tokenize
@@ -178,3 +180,62 @@ class InMemoryIndex:
 
     def doc_count(self) -> int:
         return sum(1 for vs in self._chunk_versions.values() if vs[-1].valid_to is None)
+
+    # ---- snapshot / restore (failure recovery) ----
+
+    def dump(self) -> dict[str, Any]:
+        """Serialize the full versioned state plus an integrity checksum."""
+        payload: dict[str, Any] = {
+            "chunks": {
+                cid: [c.model_dump(mode="json") for c in versions]
+                for cid, versions in self._chunk_versions.items()
+            },
+            "edges": {
+                "|".join(key): [e.model_dump(mode="json") for e in versions]
+                for key, versions in self._edge_versions.items()
+            },
+            "vectors": {k: list(v) for k, v in self._vectors.items()},
+            "docs": {d: sorted(ids) for d, ids in self._doc_membership.items()},
+        }
+        payload["checksum"] = _payload_checksum(payload)
+        return payload
+
+    @classmethod
+    def load(cls, payload: Mapping[str, Any]) -> InMemoryIndex:
+        """Rebuild an index from ``dump()`` output.
+
+        Raises ``ValueError`` when the checksum does not match, i.e. the
+        snapshot was truncated, corrupted, or tampered with.
+        """
+        body = {k: v for k, v in payload.items() if k != "checksum"}
+        if payload.get("checksum") != _payload_checksum(body):
+            raise ValueError("snapshot checksum mismatch")
+        idx = cls()
+        for cid, versions in payload["chunks"].items():
+            parsed = [Chunk.model_validate(v) for v in versions]
+            idx._chunk_versions[cid] = parsed
+            tf = Counter(tokenize(parsed[0].text))
+            idx._tf[cid] = tf
+            for term, count in tf.items():
+                idx._postings.setdefault(term, {})[cid] = count
+            idx._len[cid] = sum(tf.values())
+        for key, versions in payload["edges"].items():
+            parsed_key = tuple(key.split("|"))
+            if len(parsed_key) != 3:
+                raise ValueError(f"malformed edge key {parsed_key!r}")
+            idx._edge_versions[parsed_key] = [
+                Edge.model_validate(e) for e in versions
+            ]
+        idx._vectors = {
+            k: tuple(float(x) for x in v)
+            for k, v in payload["vectors"].items()
+        }
+        idx._doc_membership = {
+            d: set(ids) for d, ids in payload["docs"].items()
+        }
+        return idx
+
+
+def _payload_checksum(payload: Mapping[str, Any]) -> str:
+    canon = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
