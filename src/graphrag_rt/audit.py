@@ -77,6 +77,23 @@ class AuditJournal:
             json.dumps(e.model_dump(), sort_keys=True) for e in self._events
         )
 
+    @classmethod
+    def from_jsonl(cls, text: str) -> AuditJournal:
+        """Rebuild a journal from ``to_jsonl`` output.
+
+        The chain is verified on load — a forged, truncated, or
+        reordered log raises ``ValueError`` rather than silently
+        restoring as valid.
+        """
+        journal = cls()
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            journal._events.append(AuditEvent.model_validate_json(line))
+        if not journal.verify():
+            raise ValueError("audit chain verification failed")
+        return journal
+
 
 def _digest(
     *, seq: int, kind: str, at: float, detail: Mapping[str, str], prev_hash: str
