@@ -20,3 +20,5 @@
       (evidence: evals/reliability.py, evals/reliability_results.json — 17/17 checks across 5 scenarios; tier=synthetic)
 - [x] Record experiment hypotheses, baselines, and negative findings in experiments/
       (evidence: experiments/001–003 — df hairball, nondeterministic ranking, cosine noise)
+- [x] Add DocumentSource connector seam with filesystem reference impl and fail-safe sync
+      (evidence: src/graphrag_rt/connectors.py, tests/test_connectors.py — delete propagation only on clean fetch; source failure never erases; namespaced doc_ids; retry converges)

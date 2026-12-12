@@ -126,6 +126,15 @@ class AclIndex:
     def doc_membership(self, doc_id: str) -> frozenset[str]:
         return frozenset(self._inner.doc_membership(doc_id) & self._allowed)
 
+    def doc_ids(self) -> frozenset[str]:
+        # Enumerating a doc leaks its existence (THREAT_MODEL assets);
+        # only docs with at least one allowed chunk surface.
+        return frozenset(
+            d
+            for d in self._inner.doc_ids()
+            if self._inner.doc_membership(d) & self._allowed
+        )
+
     def referring_docs(self, chunk_id: str) -> frozenset[str]:
         if chunk_id not in self._allowed:
             return frozenset()
