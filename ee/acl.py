@@ -129,6 +129,16 @@ class AclIndex:
             return None
         return self._inner.vector(chunk_id)
 
+    def chunk_versions(self, chunk_id: str) -> tuple[Chunk, ...]:
+        if chunk_id not in self._allowed:
+            return ()
+        return self._inner.chunk_versions(chunk_id)
+
+    def edge_versions(self, key: tuple[str, str, str]) -> tuple[Edge, ...]:
+        if key[0] not in self._allowed or key[1] not in self._allowed:
+            return ()
+        return self._inner.edge_versions(key)
+
     def postings(self, term: str) -> Mapping[str, int]:
         return {
             cid: n

@@ -172,3 +172,14 @@ def test_acl_applies_to_as_of_queries() -> None:
     store = ee_acl.AclStore({"analyst": ["public"]})
     view = ee_acl.acl_view(idx, store, "analyst")
     assert retrieve(view, emb, "nightingale", top_k=10, at=1.5) == []
+
+
+@pytest.mark.usefixtures("licensed")
+def test_history_restricted_like_reads() -> None:
+    idx, _emb = _corpus()
+    store = ee_acl.AclStore({"analyst": ["public"]})
+    view = ee_acl.acl_view(idx, store, "analyst")
+    secret_ids = {c.sha256 for c in idx.chunks() if c.doc_id == "secret"}
+    assert all(view.chunk_versions(cid) == () for cid in secret_ids)
+    public_ids = {c.sha256 for c in idx.chunks() if c.doc_id == "public"}
+    assert all(view.chunk_versions(cid) for cid in public_ids)

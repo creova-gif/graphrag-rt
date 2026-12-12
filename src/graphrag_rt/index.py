@@ -36,6 +36,8 @@ class Index(Protocol):
     def referring_docs(self, chunk_id: str) -> frozenset[str]: ...
     def chunks(self, at: float | None = None) -> tuple[Chunk, ...]: ...
     def edges(self, at: float | None = None) -> tuple[Edge, ...]: ...
+    def chunk_versions(self, chunk_id: str) -> tuple[Chunk, ...]: ...
+    def edge_versions(self, key: tuple[str, str, str]) -> tuple[Edge, ...]: ...
     def vector(self, chunk_id: str) -> tuple[float, ...] | None: ...
     def postings(self, term: str) -> Mapping[str, int]: ...
     def chunk_len(self, chunk_id: str) -> int: ...
@@ -166,6 +168,17 @@ class InMemoryIndex:
             for versions in self._edge_versions.values()
             if (i := self._version_index(versions, at)) is not None
         )
+
+    def chunk_versions(self, chunk_id: str) -> tuple[Chunk, ...]:
+        """Full version history of one chunk, oldest first.
+
+        Includes supersede-flip records — the record a consumer audits,
+        not just the current view.
+        """
+        return tuple(self._chunk_versions.get(chunk_id, ()))
+
+    def edge_versions(self, key: tuple[str, str, str]) -> tuple[Edge, ...]:
+        return tuple(self._edge_versions.get(key, ()))
 
     def vector(self, chunk_id: str) -> tuple[float, ...] | None:
         return self._vectors.get(chunk_id)
