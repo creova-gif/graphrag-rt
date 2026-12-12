@@ -7,6 +7,7 @@ query can retrieve the facts that were current then.
 """
 from __future__ import annotations
 
+import itertools
 import math
 from collections.abc import Mapping
 
@@ -15,7 +16,7 @@ from pydantic import BaseModel
 from graphrag_rt.audit import AuditJournal
 from graphrag_rt.embeddings import EmbeddingProvider
 from graphrag_rt.index import Index
-from graphrag_rt.models import Chunk
+from graphrag_rt.models import Chunk, Edge
 from graphrag_rt.text import tokenize
 
 BM25_K1 = 1.5
@@ -31,6 +32,9 @@ class ScoredChunk(BaseModel, frozen=True):
     chunk: Chunk
     score: float
     channels: dict[str, float]
+    # A shortest seed->hit edge path witnessing why the graph channel
+    # reached this chunk. Empty unless retrieved with explain=True.
+    witness_path: tuple[Edge, ...] = ()
 
 
 ALL_CHANNELS: tuple[str, ...] = ("bm25", "cosine", "graph")
@@ -44,6 +48,7 @@ def retrieve(
     top_k: int = 10,
     at: float | None = None,
     channels: tuple[str, ...] = ALL_CHANNELS,
+    explain: bool = False,
     journal: AuditJournal | None = None,
 ) -> list[ScoredChunk]:
     live = index.chunks(at=at)
@@ -57,11 +62,18 @@ def retrieve(
         scores["bm25"] = _bm25(index, tokenize(query), live_ids)
     if "cosine" in channels:
         scores["cosine"] = _cosine(index, embedder, query, live_ids)
+    seeds: dict[str, float] = {}
     if "graph" in channels:
         seeds = _seed_set(
             scores.get("bm25", {}), scores.get("cosine", {})
         )
         scores["graph"] = _pagerank(index, seeds, live_ids, at)
+
+    witness: dict[str, tuple[Edge, ...]] = {}
+    if explain and scores.get("graph"):
+        witness = _witness_paths(
+            index, live_ids, {c: s for c, s in seeds.items() if s > 0}, at
+        )
 
     fused = _rrf(scores)
     by_id = {c.sha256: c for c in live}
@@ -71,6 +83,7 @@ def retrieve(
             chunk=by_id[cid],
             score=score,
             channels={name: s.get(cid, 0.0) for name, s in scores.items()},
+            witness_path=witness.get(cid, ()),
         )
         for cid, score in ranked
     ]
@@ -185,6 +198,58 @@ def _pagerank(
                 nxt[w] += share
         rank = nxt
     return rank
+
+
+def _witness_paths(
+    index: Index,
+    live_ids: set[str],
+    seeds: Mapping[str, float],
+    at: float | None,
+) -> dict[str, tuple[Edge, ...]]:
+    """Shortest-edge-path witness from a seed to each graph-reached chunk.
+
+    BFS over the same adjacency and hop bound PageRank uses, so the path
+    is a witness that connectivity exists, not a claim about score
+    attribution.
+    """
+    adj: dict[str, set[str]] = {cid: set() for cid in live_ids}
+    pair_edge: dict[frozenset[str], Edge] = {}
+    for e in sorted(index.edges(at=at), key=lambda e: e.key()):
+        if e.src in live_ids and e.dst in live_ids:
+            adj[e.src].add(e.dst)
+            adj[e.dst].add(e.src)
+            pair_edge.setdefault(frozenset((e.src, e.dst)), e)
+
+    live_seeds = sorted(c for c in seeds if c in live_ids)
+    parent: dict[str, str] = {}
+    frontier, seen = set(live_seeds), set(live_seeds)
+    for _ in range(GRAPH_HOPS):
+        nxt: set[str] = set()
+        for u in sorted(frontier):
+            for w in sorted(adj[u] - seen):
+                parent.setdefault(w, u)
+                nxt.add(w)
+                seen.add(w)
+        frontier = nxt
+
+    def path_to(node: str) -> list[str]:
+        path = [node]
+        while path[-1] in parent:
+            path.append(parent[path[-1]])
+        path.reverse()
+        return path
+
+    out: dict[str, tuple[Edge, ...]] = {}
+    for node in sorted(seen):
+        nodes = path_to(node)
+        edges = tuple(
+            pair_edge[frozenset((a, b))]
+            for a, b in itertools.pairwise(nodes)
+            if frozenset((a, b)) in pair_edge
+        )
+        if nodes[0] in live_seeds and (edges or node in live_seeds):
+            out[node] = edges
+    return out
 
 
 def _rrf(channels: Mapping[str, Mapping[str, float]]) -> dict[str, float]:

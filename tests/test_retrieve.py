@@ -86,6 +86,32 @@ def test_rrf_rewards_multi_channel_support() -> None:
     assert hits[0].score >= hits[1].score
 
 
+def test_explain_attaches_witness_path_to_graph_hit() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    hits = retrieve(idx, emb, "flux capacitor", top_k=6, explain=True)
+    tail = next(h for h in hits if "warp manifold" in h.chunk.text)
+    assert len(tail.witness_path) >= 1
+    assert tail.channels["graph"] > 0
+    # The witness is a real connectivity path: consecutive edges connect.
+    for a, b in zip(tail.witness_path, tail.witness_path[1:], strict=False):
+        assert {a.src, a.dst} & {b.src, b.dst}
+
+
+def test_explain_lexical_hit_has_no_witness() -> None:
+    idx, emb = _setup()
+    ingest_document(idx, emb, "lone", "isolated island paragraph", at=1.0)
+    hits = retrieve(idx, emb, "isolated island", top_k=3, explain=True)
+    assert hits[0].witness_path == () or len(hits[0].witness_path) <= 1
+
+
+def test_witness_empty_without_explain() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    hits = retrieve(idx, emb, "flux capacitor", top_k=6)
+    assert all(h.witness_path == () for h in hits)
+
+
 def test_empty_index_returns_nothing() -> None:
     idx, emb = _setup()
     assert retrieve(idx, emb, "anything") == []

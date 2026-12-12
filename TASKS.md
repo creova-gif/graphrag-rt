@@ -22,3 +22,5 @@
       (evidence: experiments/001–003 — df hairball, nondeterministic ranking, cosine noise)
 - [x] Add DocumentSource connector seam with filesystem reference impl and fail-safe sync
       (evidence: src/graphrag_rt/connectors.py, tests/test_connectors.py — delete propagation only on clean fetch; source failure never erases; namespaced doc_ids; retry converges)
+- [x] Add query-time provenance: witness paths for graph-carried hits
+      (evidence: retrieve.py explain=True + ScoredChunk.witness_path, tests/test_retrieve.py — shortest seed->hit edge path, deterministic; empty without explain)
