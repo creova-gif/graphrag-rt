@@ -17,11 +17,23 @@ from graphrag_rt.models import Chunk, Edge
 
 
 class AclStore:
-    """Document-level grants: principal -> doc_ids."""
+    """Document-level grants with role indirection: principal -> doc_ids
+    directly, and principal -> roles -> doc_ids via RBAC."""
 
-    def __init__(self, grants: Mapping[str, Iterable[str]] | None = None) -> None:
+    def __init__(
+        self,
+        grants: Mapping[str, Iterable[str]] | None = None,
+        roles: Mapping[str, Iterable[str]] | None = None,
+        role_grants: Mapping[str, Iterable[str]] | None = None,
+    ) -> None:
         self._grants: dict[str, set[str]] = {
             p: set(docs) for p, docs in (grants or {}).items()
+        }
+        self._roles: dict[str, set[str]] = {
+            p: set(rs) for p, rs in (roles or {}).items()
+        }
+        self._role_grants: dict[str, set[str]] = {
+            r: set(docs) for r, docs in (role_grants or {}).items()
         }
 
     def grant(self, principal: str, doc_id: str) -> None:
@@ -30,10 +42,25 @@ class AclStore:
     def revoke(self, principal: str, doc_id: str) -> None:
         self._grants.get(principal, set()).discard(doc_id)
 
+    def assign(self, principal: str, role: str) -> None:
+        self._roles.setdefault(principal, set()).add(role)
+
+    def unassign(self, principal: str, role: str) -> None:
+        self._roles.get(principal, set()).discard(role)
+
+    def grant_role(self, role: str, doc_id: str) -> None:
+        self._role_grants.setdefault(role, set()).add(doc_id)
+
+    def revoke_role(self, role: str, doc_id: str) -> None:
+        self._role_grants.get(role, set()).discard(doc_id)
+
     def allowed_docs(self, principal: str) -> frozenset[str]:
         if not has_enterprise_license():
             return frozenset()
-        return frozenset(self._grants.get(principal, ()))
+        out = set(self._grants.get(principal, ()))
+        for role in self._roles.get(principal, ()):
+            out |= self._role_grants.get(role, set())
+        return frozenset(out)
 
 
 def allowed_chunk_ids(

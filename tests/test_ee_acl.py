@@ -114,6 +114,57 @@ def test_shared_paragraph_allowed_via_allowed_doc() -> None:
 
 
 @pytest.mark.usefixtures("licensed")
+@pytest.mark.usefixtures("licensed")
+def test_role_grants_reach_principal() -> None:
+    idx, emb = _corpus()
+    store = ee_acl.AclStore(
+        roles={"analyst": ["readers"]},
+        role_grants={"readers": ["secret"]},
+    )
+    view = ee_acl.acl_view(idx, store, "analyst")
+    hits = retrieve(view, emb, "nightingale", top_k=5)
+    assert any("secret" in h.chunk.doc_id for h in hits)
+
+
+@pytest.mark.usefixtures("licensed")
+def test_role_and_direct_grants_union() -> None:
+    store = ee_acl.AclStore(
+        {"analyst": ["public"]},
+        roles={"analyst": ["execs"]},
+        role_grants={"execs": ["secret"]},
+    )
+    assert store.allowed_docs("analyst") == {"public", "secret"}
+
+
+@pytest.mark.usefixtures("licensed")
+def test_unassign_drops_role_access() -> None:
+    store = ee_acl.AclStore()
+    store.assign("analyst", "readers")
+    store.grant_role("readers", "secret")
+    assert store.allowed_docs("analyst") == {"secret"}
+    store.unassign("analyst", "readers")
+    assert store.allowed_docs("analyst") == frozenset()
+
+
+@pytest.mark.usefixtures("licensed")
+def test_revoke_role_drops_access() -> None:
+    store = ee_acl.AclStore(
+        roles={"a": ["r"]}, role_grants={"r": ["d1", "d2"]}
+    )
+    store.revoke_role("r", "d1")
+    assert store.allowed_docs("a") == {"d2"}
+
+
+def test_roles_fail_closed_without_license(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("SORVEX_LICENSE_KEY", raising=False)
+    store = ee_acl.AclStore(
+        roles={"a": ["r"]}, role_grants={"r": ["d"]}
+    )
+    assert store.allowed_docs("a") == frozenset()
+
+
 def test_acl_applies_to_as_of_queries() -> None:
     idx, emb = InMemoryIndex(), HashEmbedder()
     ingest_document(idx, emb, "secret", "nightingale draft one", at=1.0)
