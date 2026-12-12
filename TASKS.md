@@ -8,3 +8,11 @@
       (evidence: benchmarks/results.json — hybrid recall@5 0.9 vs vector-only 0.5, tier=synthetic)
 - [x] Add ee/ pre-retrieval document ACL/RBAC filter test verifying 0% unauthorized chunk leaks
       (evidence: ee/acl.py, tests/test_ee_acl.py — 7 cases incl. adversarial outranking, graph-walk severing, unlicensed deny-all)
+- [x] Add tamper-evident audit journal on ingest and query paths
+      (evidence: src/graphrag_rt/audit.py, tests/test_audit.py — hash-chained entries, chain-break detection)
+- [x] Add benchmark regression gate against committed baseline, wired into CI
+      (evidence: benchmarks/gate.py, .github/workflows/ci.yml — recall/MRR gated vs results.json, latency gated vs 100ms moat bar)
+- [x] Add channel-ablation eval suite over the seeded benchmark
+      (evidence: evals/ablation.py, evals/results.json — bm25+graph recall 1.0 vs bm25 0.5, graph channel carries multi-hop; tier=synthetic)
+- [x] Add index snapshot/restore with integrity checksum and malformed-input hardening
+      (evidence: src/graphrag_rt/index.py dump/load, tests/test_snapshot.py, tests/test_ingest.py — corrupted/truncated snapshots rejected, empty/whitespace/unicode ingest cases)
