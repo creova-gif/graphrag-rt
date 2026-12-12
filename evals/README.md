@@ -11,6 +11,7 @@ Every results file carries an environment tier (`synthetic`,
 | Seeded benchmark | `benchmarks/run_benchmark.py` | hybrid vs vector-only, recall@5 + MRR, re-index p95 |
 | Regression gate | `benchmarks/gate.py` | fails on recall/MRR regression vs committed baseline or moat-bar breach |
 | Channel ablation | `evals/ablation.py` | per-channel attribution on the same seeded 20-query suite |
+| Reliability | `evals/reliability.py` | crash-restore fidelity, snapshot-corruption rejection, malformed-ingest handling, retry idempotency, audit-chain tamper detection |
 
 ## Baselines covered (methodology §1)
 

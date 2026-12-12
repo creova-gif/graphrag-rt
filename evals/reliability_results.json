@@ -1,0 +1,32 @@
+{
+  "tier": "synthetic",
+  "seed": 7,
+  "all_passed": true,
+  "scenarios": {
+    "crash_restore_fidelity": {
+      "checks": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "corruption_rejection": {
+      "checks": 6,
+      "passed": 6,
+      "rate": 1.0
+    },
+    "malformed_ingest": {
+      "checks": 8,
+      "passed": 8,
+      "rate": 1.0
+    },
+    "retry_idempotent": {
+      "checks": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "audit_chain_integrity": {
+      "checks": 1,
+      "passed": 1,
+      "rate": 1.0
+    }
+  }
+}
