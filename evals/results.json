@@ -1,0 +1,32 @@
+{
+  "tier": "synthetic",
+  "seed": 7,
+  "queries": 20,
+  "top_k": 5,
+  "arms": {
+    "bm25_only": {
+      "recall_at_k": 0.5,
+      "mrr": 1.0
+    },
+    "cosine_only": {
+      "recall_at_k": 0.55,
+      "mrr": 0.9318181818181818
+    },
+    "graph_only": {
+      "recall_at_k": 0.0,
+      "mrr": 0.0
+    },
+    "bm25_cosine": {
+      "recall_at_k": 0.55,
+      "mrr": 0.9318181818181818
+    },
+    "bm25_graph": {
+      "recall_at_k": 1.0,
+      "mrr": 0.6533333333333333
+    },
+    "full": {
+      "recall_at_k": 0.9,
+      "mrr": 0.7074074074074074
+    }
+  }
+}
