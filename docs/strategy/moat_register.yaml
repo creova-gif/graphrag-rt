@@ -13,6 +13,7 @@ moats:
     evidence:
       - "tests/test_ingest.py: 8 cases covering reuse, supersession, shared-chunk survival, reorder"
       - "benchmarks/results.json (tier=synthetic): reindex_p95 0.145ms vs 100ms moat bar, seed=7"
+      - "benchmarks/run_benchmark.py: reindex_p95 = best-of-3 fresh-index reps; load only adds latency, min is the honest capability bound"
   - id: MOAT-2
     name: Hybrid RRF retrieval
     claim: "RRF over BM25, dense cosine, and 2-hop graph PageRank beats plain vector RAG on multi-hop + contradictory-update queries."

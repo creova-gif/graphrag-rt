@@ -1,8 +1,30 @@
 # GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine
 
-- **Spec Doc:** [GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine](https://docs.google.com/document/d/1OOCnfgyVHsnyfaO1jS9IS-gl41SgoTa8jIXPS1B1mnk/edit?usp=drivesdk&ouid=110227624285917376281)
-- **Roadmap:** [00 - Sorvex Labs](https://docs.google.com/document/d/1mg1C239N5HJAvd8HAl2oJxnJRkkxJv0Fdq8p9hslbyA/edit?usp=drivesdk&ouid=110227624285917376281)
-- **License:** Open-Core (Apache-2.0/MIT outside `ee/`; commercial `ee/LICENSE` inside `ee/`).
+An embeddable retrieval engine for corpora that change. Edits re-index
+only the paragraphs that changed, superseded facts stay queryable by
+time, and every answer carries a witness path plus a hash-chained audit
+entry — so provenance is a property of the index, not a logging
+afterthought.
+
+- **Paragraph-diff incremental indexing** — edits touch only changed
+  chunks; superseded edges get `valid_to` (reindex p95 ~0.1–0.4ms
+  on the seeded corpus; see `benchmarks/results.json`)
+- **Hybrid retrieval** — RRF over BM25, dense cosine, and 2-hop graph
+  PageRank. On the seeded 20-query benchmark: recall@5 **0.9** hybrid vs
+  **0.55** vector-only (`tier=synthetic`)
+- **Query-time provenance** — `explain=True` returns the shortest
+  seed→hit witness path for graph-carried results
+- **Time travel** — every edge is temporally versioned; `retrieve(at=t)`
+  answers as the corpus was at `t`
+- **Tamper-evident audit** — ingest and query append hash-chained
+  journal entries; a forged or deleted entry breaks the chain
+- **Fail-safe connectors** — `DocumentSource` seam with filesystem
+  reference impl; a source that goes dark never erases its docs
+- **Durability** — index snapshot/restore with integrity checksums;
+  journal round-trips through JSONL with chain verification on load
+- **Open-core boundary** — pre-retrieval ACL/RBAC filtering lives in
+  `ee/` (fail-closed, 0% unauthorized-chunk leakage in tests). The core
+  suite passes with `ee/` deleted — enforced in CI.
 
 ## Quickstart
 
@@ -37,5 +59,27 @@ restored = _I.load(index.dump())
 reloaded = AuditJournal.from_jsonl(journal.to_jsonl())  # raises if tampered
 ```
 
+## What the numbers mean
+
 See `benchmarks/README.md` for measured baselines and `evals/README.md`
-for the evaluation tiers those numbers mean — and don't mean.
+for the evaluation tiers those numbers mean — and don't mean. All
+published figures are `tier=synthetic` on a seeded corpus; the
+evaluation methodology in `docs/evaluation/` defines what a real-corpus
+claim would require.
+
+## Documentation
+
+- `docs/PLAN.md` — architecture and implementation plan
+- `docs/MOAT.md` — defensibility strategy; `docs/strategy/moat_register.yaml` — honest maturity gates
+- `docs/THREAT_MODEL.md`, `SECURITY.md` — security posture
+- `docs/evaluation/EVALUATION_METHODOLOGY.md` — benchmark tiers and claim rules
+- `docs/research/RESEARCH_AGENDA.md`, `docs/roadmap/DEFENSIBILITY_ROADMAP.md` — what comes next
+- `docs/adr/0001-domain-model.md` — core domain decisions
+- `experiments/` — hypotheses, baselines, negative findings
+
+## License
+
+Open-core: Apache-2.0 for everything outside `ee/`; `ee/` carries its
+own commercial license. Internal design docs: [spec](https://docs.google.com/document/d/1OOCnfgyVHsnyfaO1jS9IS-gl41SgoTa8jIXPS1B1mnk/edit?usp=drivesdk&ouid=110227624285917376281),
+[roadmap](https://docs.google.com/document/d/1mg1C239N5HJAvd8HAl2oJxnJRkkxJv0Fdq8p9hslbyA/edit?usp=drivesdk&ouid=110227624285917376281)
+(access-restricted).

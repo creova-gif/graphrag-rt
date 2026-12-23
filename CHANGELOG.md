@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are documented here. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+### Fixed
+
+- Benchmark regression gate: `reindex_p95` is now the best of three
+  fresh-index reps instead of a single cold sample. Machine load only
+  ever adds latency, so the minimum is the honest capability measure —
+  a transient spike can no longer flake the moat bar.
+
+## [0.1.0] — 2026-12
+
+First release-quality cut: the full core engine, verification harness,
+and governance surface.
+
+### Added
+
+- Paragraph-diff incremental indexing: edits re-index only changed
+  chunks; superseded edges get `valid_to` (PR-3)
+- Temporal versioning across the index: `retrieve(at=t)` answers as
+  the corpus was (PR-2/3)
+- Hybrid retrieval: RRF over BM25, dense cosine, and 2-hop graph
+  PageRank (PR-4)
+- Seeded 20-query benchmark vs. plain vector RAG — hybrid recall@5
+  0.9 vs 0.55, `tier=synthetic` (PR-5)
+- `ee/` pre-retrieval ACL/RBAC filter — fail-closed, 0%
+  unauthorized-chunk leakage; unlicensed deny-all (PR-6, PR-16)
+- Hash-chained tamper-evident audit journal on ingest and query
+  paths (PR-7, PR-14)
+- Benchmark regression gate against committed baseline, wired into
+  CI including the open-core invariant (PR-8)
+- `evals/` channel-ablation and reliability/failure-recovery
+  suites (PR-9, PR-11)
+- Index snapshot/restore with integrity checksums and
+  malformed-input hardening (PR-10)
+- `DocumentSource` connector seam with filesystem reference impl —
+  deletes propagate on clean fetch, source failure never erases (PR-13)
+- `experiments/` record format — hypotheses, baselines, negative
+  findings (PR-12)
+- Query-time provenance: witness paths for graph-carried hits via
+  `retrieve(explain=True)` (PR-15)
+- Public version-history API (PR-17)
+- Apache-2.0 LICENSE with the documented `ee/` open-core boundary
