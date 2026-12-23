@@ -115,3 +115,41 @@ def test_witness_empty_without_explain() -> None:
 def test_empty_index_returns_nothing() -> None:
     idx, emb = _setup()
     assert retrieve(idx, emb, "anything") == []
+
+
+def test_expand_recovers_suffix_mismatch() -> None:
+    index, emb = _setup()
+    ingest_document(
+        index, emb, "d",
+        "the uplink servo failing intermittently under load", at=1.0,
+    )
+    lex = ("bm25",)
+    assert retrieve(index, emb, "fail", channels=lex) == []
+    hits = retrieve(index, emb, "fail", channels=lex, expand=True)
+    assert len(hits) == 1
+    assert hits[0].chunk.doc_id == "d"
+    assert hits[0].channels["bm25"] > 0
+
+
+def test_expand_seeded_corpus_no_recall_regression() -> None:
+    from benchmarks.corpus import build_corpus
+
+    docs, queries = build_corpus()
+    emb = HashEmbedder()
+    index = InMemoryIndex()
+    for d in docs:
+        ingest_document(index, emb, d.doc_id, d.text, at=1.0)
+        for at, text in d.edits:
+            ingest_document(index, emb, d.doc_id, text, at=at)
+
+    def recall(expand: bool) -> float:
+        hits = 0
+        for q in queries:
+            found = retrieve(
+                index, emb, q.query, top_k=5, at=q.at, expand=expand
+            )
+            if any(q.gold_substring in h.chunk.text for h in found):
+                hits += 1
+        return hits / len(queries)
+
+    assert recall(expand=True) >= recall(expand=False)

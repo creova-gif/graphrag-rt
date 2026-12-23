@@ -7,6 +7,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Query expansion (`expand=` on `retrieve`, `--expand` on the CLI) —
+  deterministic suffix-family widening of BM25 query terms at half
+  weight, closing inflectional mismatches (`throttling` ↔ `throttle`)
+  without touching cosine/graph semantics. Seeded-suite recall verified
+  non-regressing.
 - CLI `docs` and `stats` commands — inspect indexed documents and index/
   journal counters without writing Python
 - ADR-0002 — records the file-backed persistence decision (checksummed

@@ -128,6 +128,7 @@ def _cmd_query(args: argparse.Namespace) -> int:
         at=args.at,
         channels=channels,
         explain=args.explain,
+        expand=args.expand,
         journal=journal,
     )
     _save_journal(journal, args.journal)
@@ -220,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="comma-separated: bm25,cosine,graph")
     p.add_argument("--explain", action="store_true",
                    help="print witness paths for graph-carried hits")
+    p.add_argument("--expand", action="store_true",
+                   help="expand query terms over suffix variants (bm25 only)")
     p.set_defaults(func=_cmd_query)
 
     p = sub.add_parser("history", help="version timeline of one chunk sha256")

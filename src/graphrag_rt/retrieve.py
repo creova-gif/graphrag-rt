@@ -3,7 +3,10 @@ personalized PageRank (TASKS.md item 2).
 
 Each channel produces a ranking over index chunks; reciprocal-rank fusion
 combines them. ``at`` projects the index to a past point in time, so a
-query can retrieve the facts that were current then.
+query can retrieve the facts that were current then. ``expand`` widens
+BM25 query terms over inflectional suffix families (``fail`` →
+``fails/failed/failing/…``) at half weight; cosine and graph channels
+are unaffected.
 """
 from __future__ import annotations
 
@@ -17,7 +20,7 @@ from graphrag_rt.audit import AuditJournal
 from graphrag_rt.embeddings import EmbeddingProvider
 from graphrag_rt.index import Index
 from graphrag_rt.models import Chunk, Edge
-from graphrag_rt.text import tokenize
+from graphrag_rt.text import expand_terms, tokenize
 
 BM25_K1 = 1.5
 BM25_B = 0.75
@@ -49,6 +52,7 @@ def retrieve(
     at: float | None = None,
     channels: tuple[str, ...] = ALL_CHANNELS,
     explain: bool = False,
+    expand: bool = False,
     journal: AuditJournal | None = None,
 ) -> list[ScoredChunk]:
     live = index.chunks(at=at)
@@ -59,7 +63,13 @@ def retrieve(
 
     scores: dict[str, dict[str, float]] = {}
     if "bm25" in channels:
-        scores["bm25"] = _bm25(index, tokenize(query), live_ids)
+        terms = tokenize(query)
+        weights = (
+            expand_terms(terms)
+            if expand
+            else {t: 1.0 for t in set(terms)}
+        )
+        scores["bm25"] = _bm25(index, weights, live_ids)
     if "cosine" in channels:
         scores["cosine"] = _cosine(index, embedder, query, live_ids)
     seeds: dict[str, float] = {}
@@ -111,16 +121,16 @@ def _log_query(
 
 
 def _bm25(
-    index: Index, terms: list[str], live_ids: set[str]
+    index: Index, terms: Mapping[str, float], live_ids: set[str]
 ) -> dict[str, float]:
     n = max(len(live_ids), 1)
     avgdl = max(index.avg_chunk_len(), 1e-9)
     scores: dict[str, float] = {}
-    for term in set(terms):
+    for term, weight in terms.items():
         df = sum(1 for cid in index.postings(term) if cid in live_ids)
         if df == 0:
             continue
-        idf = math.log((n - df + 0.5) / (df + 0.5) + 1.0)
+        idf = weight * math.log((n - df + 0.5) / (df + 0.5) + 1.0)
         for cid, tf in index.postings(term).items():
             if cid not in live_ids:
                 continue

@@ -31,3 +31,6 @@
 - [x] Add CLI inspection commands (docs, stats) and record persistence/connector
       decisions in ADR-0002 (evidence: cli.py _cmd_docs/_cmd_stats,
       docs/adr/0002-persistence-and-connectors.md, THREAT_MODEL archive + state-file boundaries)
+- [x] Add deterministic query expansion behind expand=/​--expand
+      (evidence: text.py expand_terms, retrieve.py weighted BM25, tests —
+      suffix-mismatch mechanism + seeded-corpus recall non-regression)
