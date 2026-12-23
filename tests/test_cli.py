@@ -131,3 +131,24 @@ def test_sync_accepts_archive_file(state, tmp_path, capsys) -> None:
     assert _run(idx, journal, "query", "archived") == 0
     out = capsys.readouterr().out
     assert "archive:pack/a.txt" in out or "archived" in out
+
+
+def test_docs_and_stats(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc_dir = tmp_path / "docs"
+    doc_dir.mkdir()
+    (doc_dir / "a.txt").write_text("alpha content")
+    (doc_dir / "b.txt").write_text("beta content")
+    _run(idx, journal, "sync", str(doc_dir), "--at", "1.0")
+    (doc_dir / "b.txt").unlink()
+    _run(idx, journal, "sync", str(doc_dir), "--at", "2.0")
+
+    assert _run(idx, journal, "docs") == 0
+    out = capsys.readouterr().out
+    assert "fs:a.txt: 1 live chunks" in out
+    assert "fs:b.txt: removed" in out
+
+    assert _run(idx, journal, "stats") == 0
+    out = capsys.readouterr().out
+    assert out.startswith("docs=1")
+    assert "audit_events=" in out

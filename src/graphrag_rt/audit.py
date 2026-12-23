@@ -26,7 +26,7 @@ class AuditEvent(BaseModel, frozen=True):
 
 
 class AuditJournal:
-    """In-memory hash-chained event log. Persistence is a later ADR."""
+    """Hash-chained event log; JSONL persistence per ADR-0002."""
 
     def __init__(self) -> None:
         self._events: list[AuditEvent] = []

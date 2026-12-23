@@ -28,3 +28,6 @@
       (evidence: src/graphrag_rt/cli.py, tests/test_cli.py — add/sync/query/history/audit-verify/verify; corrupt snapshot and forged journal abort on load)
 - [x] Add ArchiveSource connector proving the DocumentSource seam across packaged corpora
       (evidence: connectors.py ArchiveSource, tests/test_connectors.py — zip+tar.gz sync, delete propagation, corrupt/missing never erases, member/byte caps, in-memory reads; CLI sync accepts archives)
+- [x] Add CLI inspection commands (docs, stats) and record persistence/connector
+      decisions in ADR-0002 (evidence: cli.py _cmd_docs/_cmd_stats,
+      docs/adr/0002-persistence-and-connectors.md, THREAT_MODEL archive + state-file boundaries)

@@ -12,6 +12,8 @@ Commands:
 - ``query  <text>``           hybrid retrieve (``--top-k``, ``--at``,
                               ``--explain``, ``--channels``)
 - ``history <sha256>``        full version timeline of one chunk
+- ``docs``                    list indexed documents and live state
+- ``stats``                   index and journal counters
 - ``audit-verify``            verify the journal hash chain (exit 1 on break)
 - ``verify``                  load the snapshot, verify its checksum
 
@@ -152,6 +154,28 @@ def _cmd_history(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_docs(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    live_chunk_ids = {c.sha256 for c in index.chunks()}
+    for doc_id in sorted(index.doc_ids()):
+        membership = index.doc_membership(doc_id)
+        live = sum(1 for cid in membership if cid in live_chunk_ids)
+        state = f"{live} live chunks" if live else "removed"
+        print(f"{doc_id}: {state}")
+    return 0
+
+
+def _cmd_stats(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    docs = sum(1 for d in index.doc_ids() if index.doc_membership(d))
+    print(
+        f"docs={docs} chunks={len(index.chunks())} edges={len(index.edges())} "
+        f"audit_events={len(journal.events())}"
+    )
+    return 0
+
+
 def _cmd_audit_verify(args: argparse.Namespace) -> int:
     journal = _load_journal(args.journal)
     if journal.verify():
@@ -201,6 +225,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("history", help="version timeline of one chunk sha256")
     p.add_argument("sha256")
     p.set_defaults(func=_cmd_history)
+
+    sub.add_parser("docs", help="list indexed documents and live state").set_defaults(func=_cmd_docs)
+    sub.add_parser("stats", help="index and journal counters").set_defaults(func=_cmd_stats)
 
     sub.add_parser("audit-verify", help="verify the journal hash chain").set_defaults(func=_cmd_audit_verify)
     sub.add_parser("verify", help="verify the snapshot checksum").set_defaults(func=_cmd_verify)

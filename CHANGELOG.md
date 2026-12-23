@@ -7,6 +7,10 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- CLI `docs` and `stats` commands — inspect indexed documents and index/
+  journal counters without writing Python
+- ADR-0002 — records the file-backed persistence decision (checksummed
+  snapshot + hash-chained JSONL journal) and the `DocumentSource` seam
 - `ArchiveSource` connector — zip/tar packaged corpora sync through the
   same `DocumentSource` seam as `FilesystemSource`: member paths become
   namespaced `doc_id`s, member mtimes stamp versions, delete

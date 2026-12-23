@@ -23,8 +23,17 @@
 
 ## Trust boundaries
 
-- **Ingestion boundary.** Arbitrary text enters `ingest/`. Chunking and
-  hashing are pure; no content is trusted beyond byte identity.
+- **Ingestion boundary.** Arbitrary text enters `ingest/` via
+  `DocumentSource` implementations. Chunking and hashing are pure; no
+  content is trusted beyond byte identity. `ArchiveSource` reads zip/tar
+  members in memory only — member names are never used as filesystem
+  paths, so archive path traversal cannot write files — and enforces
+  member-count and decompressed-byte caps to bound hostile or malformed
+  archives.
+- **State-file boundary.** The CLI loads index snapshots and audit
+  journals from operator-supplied paths. Both are integrity-checked on
+  load (snapshot checksum, journal hash chain); tampered state aborts
+  the command rather than serving unverified data.
 - **Retrieval boundary.** The ACL filter is applied *before* scoring, inside
   `ee/`, so unauthorized chunks never reach BM25/vector/graph scoring or the
   result set. Fail-closed: a principal with no matching ACL sees nothing.
