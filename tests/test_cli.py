@@ -1,0 +1,117 @@
+"""CLI end-to-end: persistent snapshot + journal across invocations."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from graphrag_rt.cli import main
+
+
+@pytest.fixture()
+def state(tmp_path: Path) -> tuple[Path, Path]:
+    return tmp_path / "idx.json", tmp_path / "audit.jsonl"
+
+
+def _run(idx: Path, journal: Path, *argv: str) -> int:
+    return main(["--index", str(idx), "--journal", str(journal), *argv])
+
+
+def test_add_then_query_roundtrip(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "doc.txt"
+    doc.write_text("alpha paragraph\n\nbeta paragraph about bridges")
+    assert _run(idx, journal, "add", "doc-1", str(doc), "--at", "1.0") == 0
+    capsys.readouterr()
+
+    assert _run(idx, journal, "query", "bridges") == 0
+    out = capsys.readouterr().out
+    assert "doc-1" in out
+    assert "beta paragraph" in out
+
+
+def test_history_shows_superseded_versions(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "doc.txt"
+    doc.write_text("version one")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    doc.write_text("version two")
+    _run(idx, journal, "add", "d", str(doc), "--at", "2.0")
+    capsys.readouterr()
+
+    payload = json.loads(idx.read_text())
+    sha = next(iter(payload["chunks"]))
+    assert _run(idx, journal, "history", sha) == 0
+    out = capsys.readouterr().out
+    assert "version" in out
+
+
+def test_time_travel_query(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "doc.txt"
+    doc.write_text("old fact alpha")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    doc.write_text("new fact beta")
+    _run(idx, journal, "add", "d", str(doc), "--at", "2.0")
+    capsys.readouterr()
+
+    assert _run(idx, journal, "query", "fact", "--at", "1.0") == 0
+    assert "old fact" in capsys.readouterr().out
+
+
+def test_audit_verify_detects_tampering(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "doc.txt"
+    doc.write_text("audited content")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    _run(idx, journal, "query", "audited")
+
+    assert _run(idx, journal, "audit-verify") == 0
+    assert "OK" in capsys.readouterr().out
+
+    lines = journal.read_text().splitlines()
+    entry = json.loads(lines[-1])
+    entry["detail"]["query"] = "forged"
+    lines[-1] = json.dumps(entry)
+    journal.write_text("\n".join(lines) + "\n")
+
+    # from_jsonl re-verifies the chain on load — a forged entry aborts.
+    with pytest.raises(SystemExit):
+        _run(idx, journal, "audit-verify")
+
+
+def test_sync_directory(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "a.txt").write_text("first document alpha")
+    (docs / "b.txt").write_text("second document beta")
+    assert _run(idx, journal, "sync", str(docs)) == 0
+    out = capsys.readouterr().out
+    assert "seen" in out
+
+    assert _run(idx, journal, "query", "alpha") == 0
+    assert "a.txt" in capsys.readouterr().out or "alpha" in capsys.readouterr().out
+
+
+def test_corrupt_snapshot_rejected(state) -> None:
+    idx, journal = state
+    idx.write_text('{"checksum": "deadbeef", "chunks": {}}')
+    with pytest.raises(SystemExit):
+        _run(idx, journal, "query", "x")
+
+
+def test_missing_state_starts_empty(state, capsys) -> None:
+    idx, journal = state
+    assert _run(idx, journal, "query", "anything") == 0
+    assert "no hits" in capsys.readouterr().out
+
+
+def test_verify_command(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "d.txt"
+    doc.write_text("content")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    assert _run(idx, journal, "verify") == 0
+    assert "checksum OK" in capsys.readouterr().out

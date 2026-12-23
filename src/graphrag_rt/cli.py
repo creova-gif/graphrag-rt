@@ -1,0 +1,201 @@
+"""graphrag-rt command line interface.
+
+Persistent state is two files, both integrity-checked on load:
+
+- ``--index``   index snapshot JSON (``InMemoryIndex.dump`` + checksum)
+- ``--journal`` audit journal JSONL (``AuditJournal.to_jsonl`` chain)
+
+Commands:
+
+- ``add    <doc-id> <file>``  ingest one document file (``--at`` stamps)
+- ``sync   <dir>``            converge the index on a directory of documents
+- ``query  <text>``           hybrid retrieve (``--top-k``, ``--at``,
+                              ``--explain``, ``--channels``)
+- ``history <sha256>``        full version timeline of one chunk
+- ``audit-verify``            verify the journal hash chain (exit 1 on break)
+- ``verify``                  load the snapshot, verify its checksum
+
+Exit codes: 0 success, 1 error / broken chain, 2 usage (argparse).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+from graphrag_rt.audit import AuditJournal
+from graphrag_rt.connectors import FilesystemSource, sync_index
+from graphrag_rt.embeddings import HashEmbedder
+from graphrag_rt.index import InMemoryIndex
+from graphrag_rt.ingest import ingest_document
+from graphrag_rt.retrieve import ALL_CHANNELS, retrieve
+
+
+def _load_index(path: Path) -> InMemoryIndex:
+    if not path.exists():
+        return InMemoryIndex()
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        return InMemoryIndex.load(payload)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise SystemExit(f"error: index snapshot {path} failed integrity check: {exc}")
+
+
+def _save_index(index: InMemoryIndex, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(index.dump(), sort_keys=True), encoding="utf-8")
+
+
+def _load_journal(path: Path) -> AuditJournal:
+    if not path.exists():
+        return AuditJournal()
+    try:
+        return AuditJournal.from_jsonl(path.read_text(encoding="utf-8"))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise SystemExit(f"error: audit journal {path} failed chain check: {exc}")
+
+
+def _save_journal(journal: AuditJournal, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(journal.to_jsonl(), encoding="utf-8")
+
+
+def _cmd_add(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    text = Path(args.file).read_text(encoding="utf-8")
+    at = args.at if args.at is not None else time.time()
+    rep = ingest_document(index, HashEmbedder(), args.doc_id, text, at=at,
+                          journal=journal)
+    _save_index(index, args.index)
+    _save_journal(journal, args.journal)
+    print(
+        f"ingested {args.doc_id}: +{rep.chunks_added} chunks, "
+        f"{rep.chunks_reused} reused, {rep.chunks_superseded} superseded"
+    )
+    return 0
+
+
+def _cmd_sync(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    report = sync_index(
+        index,
+        HashEmbedder(),
+        FilesystemSource(args.dir),
+        at=args.at,
+        journal=journal,
+    )
+    _save_index(index, args.index)
+    _save_journal(journal, args.journal)
+    print(
+        f"sync: {report.docs_seen} seen, {report.docs_changed} changed, "
+        f"{report.docs_removed} removed, "
+        f"+{report.chunks_added}/{report.chunks_superseded} chunks added/superseded"
+    )
+    for doc_id, err in report.errors:
+        print(f"  error {doc_id}: {err}", file=sys.stderr)
+    return 0
+
+
+def _cmd_query(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    channels = (
+        tuple(args.channels.split(",")) if args.channels else ALL_CHANNELS
+    )
+    hits = retrieve(
+        index,
+        HashEmbedder(),
+        args.text,
+        top_k=args.top_k,
+        at=args.at,
+        channels=channels,
+        explain=args.explain,
+        journal=journal,
+    )
+    _save_journal(journal, args.journal)
+    for rank, hit in enumerate(hits, 1):
+        ch = {k: round(v, 4) for k, v in hit.channels.items() if v}
+        print(f"{rank}. [{hit.chunk.doc_id}] score={hit.score:.4f} {ch}")
+        print(f"   {hit.chunk.text[:160]}")
+        for edge in hit.witness_path:
+            print(f"   witness: {edge.src[:12]}→{edge.dst[:12]} {edge.kind}")
+    if not hits:
+        print("no hits")
+    return 0
+
+
+def _cmd_history(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    versions = index.chunk_versions(args.sha256)
+    if not versions:
+        print(f"no chunk {args.sha256}", file=sys.stderr)
+        return 1
+    for c in versions:
+        to = "live" if c.valid_to is None else f"superseded@{c.valid_to}"
+        print(f"{c.sha256[:16]} from={c.valid_from} {to}: {c.text[:100]}")
+    return 0
+
+
+def _cmd_audit_verify(args: argparse.Namespace) -> int:
+    journal = _load_journal(args.journal)
+    if journal.verify():
+        print("audit chain OK")
+        return 0
+    print("audit chain BROKEN", file=sys.stderr)
+    return 1
+
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    _load_index(args.index)  # raises SystemExit on checksum mismatch
+    print("snapshot checksum OK")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="graphrag-rt", description=__doc__.splitlines()[0]
+    )
+    parser.add_argument("--index", type=Path, default=Path("index.snapshot.json"),
+                        help="index snapshot path (default: index.snapshot.json)")
+    parser.add_argument("--journal", type=Path, default=Path("audit.jsonl"),
+                        help="audit journal path (default: audit.jsonl)")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("add", help="ingest a single document file")
+    p.add_argument("doc_id")
+    p.add_argument("file")
+    p.add_argument("--at", type=float, default=None)
+    p.set_defaults(func=_cmd_add)
+
+    p = sub.add_parser("sync", help="converge the index on a directory")
+    p.add_argument("dir")
+    p.add_argument("--at", type=float, default=None)
+    p.set_defaults(func=_cmd_sync)
+
+    p = sub.add_parser("query", help="hybrid retrieve")
+    p.add_argument("text")
+    p.add_argument("--top-k", type=int, default=5)
+    p.add_argument("--at", type=float, default=None)
+    p.add_argument("--channels", default=None,
+                   help="comma-separated: bm25,cosine,graph")
+    p.add_argument("--explain", action="store_true",
+                   help="print witness paths for graph-carried hits")
+    p.set_defaults(func=_cmd_query)
+
+    p = sub.add_parser("history", help="version timeline of one chunk sha256")
+    p.add_argument("sha256")
+    p.set_defaults(func=_cmd_history)
+
+    sub.add_parser("audit-verify", help="verify the journal hash chain").set_defaults(func=_cmd_audit_verify)
+    sub.add_parser("verify", help="verify the snapshot checksum").set_defaults(func=_cmd_verify)
+
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

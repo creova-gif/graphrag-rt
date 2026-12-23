@@ -5,6 +5,13 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `graphrag-rt` CLI (`cli.py`, console script): persistent
+  checksum-verified index snapshot + hash-chained audit journal across
+  invocations. `add` / `sync` / `query` (with `--at`, `--explain`,
+  `--channels`) / `history` / `audit-verify` / `verify` (PR-20)
+
 ### Fixed
 
 - Benchmark regression gate: `reindex_p95` is now the best of three

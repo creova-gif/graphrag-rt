@@ -59,6 +59,24 @@ restored = _I.load(index.dump())
 reloaded = AuditJournal.from_jsonl(journal.to_jsonl())  # raises if tampered
 ```
 
+## CLI
+
+State lives in two integrity-checked files — an index snapshot and a
+hash-chained audit journal:
+
+```bash
+pip install -e .
+
+graphrag-rt --index idx.json --journal audit.jsonl sync ./docs
+graphrag-rt --index idx.json query "bridge failure modes" --explain
+graphrag-rt --index idx.json query "capacitor specs" --at 1700000000.0
+graphrag-rt --index idx.json --journal audit.jsonl audit-verify
+graphrag-rt --index idx.json verify   # snapshot checksum
+```
+
+A corrupted snapshot or forged journal entry aborts the command — the
+CLI never serves unverified state.
+
 ## What the numbers mean
 
 See `benchmarks/README.md` for measured baselines and `evals/README.md`

@@ -19,6 +19,9 @@ classifiers = [
     "Intended Audience :: Developers",
 ]
 
+[project.scripts]
+graphrag-rt = "graphrag_rt.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
