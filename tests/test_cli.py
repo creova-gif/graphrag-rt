@@ -115,3 +115,19 @@ def test_verify_command(state, tmp_path, capsys) -> None:
     _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
     assert _run(idx, journal, "verify") == 0
     assert "checksum OK" in capsys.readouterr().out
+
+
+def test_sync_accepts_archive_file(state, tmp_path, capsys) -> None:
+    import zipfile
+
+    idx, journal = state
+    zp = tmp_path / "corpus.zip"
+    with zipfile.ZipFile(zp, "w") as zf:
+        zf.writestr("pack/a.txt", "archived alpha document")
+        zf.writestr("pack/b.txt", "archived beta document")
+
+    assert _run(idx, journal, "sync", str(zp)) == 0
+    capsys.readouterr()
+    assert _run(idx, journal, "query", "archived") == 0
+    out = capsys.readouterr().out
+    assert "archive:pack/a.txt" in out or "archived" in out

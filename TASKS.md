@@ -26,3 +26,5 @@
       (evidence: retrieve.py explain=True + ScoredChunk.witness_path, tests/test_retrieve.py — shortest seed->hit edge path, deterministic; empty without explain)
 - [x] Add graphrag-rt CLI with persistent checksummed snapshot + journal
       (evidence: src/graphrag_rt/cli.py, tests/test_cli.py — add/sync/query/history/audit-verify/verify; corrupt snapshot and forged journal abort on load)
+- [x] Add ArchiveSource connector proving the DocumentSource seam across packaged corpora
+      (evidence: connectors.py ArchiveSource, tests/test_connectors.py — zip+tar.gz sync, delete propagation, corrupt/missing never erases, member/byte caps, in-memory reads; CLI sync accepts archives)

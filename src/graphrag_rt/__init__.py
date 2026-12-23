@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from graphrag_rt.audit import AuditEvent, AuditJournal
 from graphrag_rt.connectors import (
+    ArchiveSource,
     DocumentSource,
     FilesystemSource,
     SourceDocument,
@@ -23,6 +24,7 @@ __version__ = "0.1.0"
 
 __all__ = [
     "ALL_CHANNELS",
+    "ArchiveSource",
     "AuditEvent",
     "AuditJournal",
     "Chunk",

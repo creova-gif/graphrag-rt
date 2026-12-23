@@ -18,8 +18,9 @@ afterthought.
   answers as the corpus was at `t`
 - **Tamper-evident audit** — ingest and query append hash-chained
   journal entries; a forged or deleted entry breaks the chain
-- **Fail-safe connectors** — `DocumentSource` seam with filesystem
-  reference impl; a source that goes dark never erases its docs
+- **Fail-safe connectors** — `DocumentSource` seam proven by two impls:
+  `FilesystemSource` (mounted dirs) and `ArchiveSource` (zip/tar
+  corpora); a source that goes dark never erases its docs
 - **Durability** — index snapshot/restore with integrity checksums;
   journal round-trips through JSONL with chain verification on load
 - **Open-core boundary** — pre-retrieval ACL/RBAC filtering lives in
@@ -68,6 +69,7 @@ hash-chained audit journal:
 pip install -e .
 
 graphrag-rt --index idx.json --journal audit.jsonl sync ./docs
+graphrag-rt --index idx.json --journal audit.jsonl sync corpus.zip   # archives work too
 graphrag-rt --index idx.json query "bridge failure modes" --explain
 graphrag-rt --index idx.json query "capacitor specs" --at 1700000000.0
 graphrag-rt --index idx.json --journal audit.jsonl audit-verify

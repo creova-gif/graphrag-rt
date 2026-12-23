@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from graphrag_rt.connectors import (
+    ArchiveSource,
     FilesystemSource,
     SourceDocument,
     sync_index,
@@ -123,3 +124,119 @@ def test_empty_root_removes_all_owned(tmp_path: Path) -> None:
     rep = sync_index(idx, emb, FilesystemSource(tmp_path))
     assert rep.docs_removed == 1
     assert idx.doc_count() == 0
+
+
+def _write_zip(path: Path, members: dict[str, str]) -> None:
+    import zipfile
+
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, body in members.items():
+            zf.writestr(name, body)
+
+
+def _write_tar_gz(path: Path, members: dict[str, str]) -> None:
+    import io
+    import tarfile
+
+    with tarfile.open(path, "w:gz") as tf:
+        for name, body in members.items():
+            data = body.encode()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mtime = 1_700_000_000
+            tf.addfile(info, io.BytesIO(data))
+
+
+def test_archive_zip_syncs_members(tmp_path: Path) -> None:
+    _write_zip(
+        tmp_path / "corpus.zip",
+        {"docs/a.txt": "alpha content", "docs/b.md": "beta content",
+         "bin/skip.so": "not indexed"},
+    )
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(idx, emb, ArchiveSource(tmp_path / "corpus.zip"))
+    assert rep.errors == []
+    assert idx.doc_ids() == {"archive:docs/a.txt", "archive:docs/b.md"}
+
+
+def test_archive_tar_gz_syncs_members(tmp_path: Path) -> None:
+    _write_tar_gz(
+        tmp_path / "corpus.tar.gz",
+        {"t/c.txt": "gamma content", "t/d.md": "delta content"},
+    )
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(idx, emb, ArchiveSource(tmp_path / "corpus.tar.gz"))
+    assert rep.errors == []
+    assert idx.doc_ids() == {"archive:t/c.txt", "archive:t/d.md"}
+
+
+def test_archive_delete_propagates_on_clean_fetch(tmp_path: Path) -> None:
+    zp = tmp_path / "corpus.zip"
+    _write_zip(zp, {"a.txt": "first", "b.txt": "second"})
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    sync_index(idx, emb, ArchiveSource(zp))
+    _write_zip(zp, {"a.txt": "first"})
+    rep = sync_index(idx, emb, ArchiveSource(zp))
+    assert rep.docs_removed == 1
+    assert idx.doc_count() == 1
+    assert idx.doc_membership("archive:b.txt") == frozenset()
+
+
+def test_missing_archive_never_erases(tmp_path: Path) -> None:
+    _write_zip(tmp_path / "corpus.zip", {"a.txt": "keep me"})
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    sync_index(idx, emb, ArchiveSource(tmp_path / "corpus.zip"))
+    rep = sync_index(idx, emb, ArchiveSource(tmp_path / "gone.zip"))
+    assert rep.errors
+    assert idx.doc_ids() == {"archive:a.txt"}
+
+
+def test_corrupt_archive_never_erases(tmp_path: Path) -> None:
+    _write_zip(tmp_path / "corpus.zip", {"a.txt": "keep me"})
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    sync_index(idx, emb, ArchiveSource(tmp_path / "corpus.zip"))
+    bad = tmp_path / "corrupt.zip"
+    bad.write_bytes(b"not a zip at all")
+    rep = sync_index(idx, emb, ArchiveSource(bad))
+    assert rep.errors
+    assert idx.doc_ids() == {"archive:a.txt"}
+
+
+def test_oversized_member_is_error_record(tmp_path: Path) -> None:
+    _write_zip(tmp_path / "corpus.zip",
+               {"big.txt": "x" * 100, "ok.txt": "small"})
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(
+        idx, emb,
+        ArchiveSource(tmp_path / "corpus.zip", max_member_bytes=10),
+    )
+    assert idx.doc_ids() == {"archive:ok.txt"}
+    assert any("byte cap" in err for _, err in rep.errors)
+
+
+def test_member_cap_raises_total_failure(tmp_path: Path) -> None:
+    _write_zip(tmp_path / "corpus.zip",
+               {"a.txt": "1", "b.txt": "2", "c.txt": "3"})
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(
+        idx, emb,
+        ArchiveSource(tmp_path / "corpus.zip", max_members=2),
+    )
+    assert rep.errors
+    assert idx.doc_ids() == set()
+
+
+def test_unsupported_format_raises(tmp_path: Path) -> None:
+    src = ArchiveSource(tmp_path / "corpus.rar")
+    (tmp_path / "corpus.rar").write_bytes(b"x")
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(idx, emb, src)
+    assert rep.errors
+
+
+def test_archive_namespaced_like_fs(tmp_path: Path) -> None:
+    _write_zip(tmp_path / "c.zip", {"sub/d.txt": "nested"})
+    src = ArchiveSource(tmp_path / "c.zip", source_id="release-2026-12")
+    docs = list(src.fetch())
+    assert docs[0].doc_id == "release-2026-12:sub/d.txt"
+    assert docs[0].at > 0  # zip member mtime is real

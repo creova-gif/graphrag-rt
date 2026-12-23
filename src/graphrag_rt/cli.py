@@ -26,7 +26,12 @@ import time
 from pathlib import Path
 
 from graphrag_rt.audit import AuditJournal
-from graphrag_rt.connectors import FilesystemSource, sync_index
+from graphrag_rt.connectors import (
+    ArchiveSource,
+    DocumentSource,
+    FilesystemSource,
+    sync_index,
+)
 from graphrag_rt.embeddings import HashEmbedder
 from graphrag_rt.index import InMemoryIndex
 from graphrag_rt.ingest import ingest_document
@@ -78,13 +83,20 @@ def _cmd_add(args: argparse.Namespace) -> int:
     return 0
 
 
+def _source_for(path: str) -> DocumentSource:
+    p = Path(path)
+    if p.is_file():
+        return ArchiveSource(p)
+    return FilesystemSource(p)
+
+
 def _cmd_sync(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
     report = sync_index(
         index,
         HashEmbedder(),
-        FilesystemSource(args.dir),
+        _source_for(args.dir),
         at=args.at,
         journal=journal,
     )

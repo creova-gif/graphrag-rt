@@ -7,6 +7,12 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `ArchiveSource` connector — zip/tar packaged corpora sync through the
+  same `DocumentSource` seam as `FilesystemSource`: member paths become
+  namespaced `doc_id`s, member mtimes stamp versions, delete
+  propagation on clean fetch, corrupt/missing archives never erase,
+  `max_members`/`max_member_bytes` bound hostile input, nothing ever
+  extracted to disk. `graphrag-rt sync` accepts archive paths (PR-21)
 - `graphrag-rt` CLI (`cli.py`, console script): persistent
   checksum-verified index snapshot + hash-chained audit journal across
   invocations. `add` / `sync` / `query` (with `--at`, `--explain`,

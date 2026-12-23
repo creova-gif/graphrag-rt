@@ -21,9 +21,12 @@ into.
 """
 from __future__ import annotations
 
+import tarfile
 import time
-from collections.abc import Iterable
+import zipfile
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
 
@@ -158,3 +161,113 @@ class FilesystemSource:
                 yield SourceDocument(doc_id, "", at=0.0, error=repr(exc))
                 continue
             yield SourceDocument(doc_id, text, at)
+
+
+_TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2")
+
+
+class ArchiveSource:
+    """Packaged-corpus connector: indexes members of a zip/tar archive.
+
+    Proves the ``DocumentSource`` seam across a packaging boundary — a
+    corpus shipped as a single artifact behaves identically to a mounted
+    directory: member paths become ``doc_id``s, member mtimes stamp
+    versions, and a corpus that shrinks between releases propagates
+    deletes.
+
+    Failure semantics mirror ``FilesystemSource``: a missing, corrupt,
+    or unsupported archive raises (total source failure — never erases
+    the index); an oversized member yields an error record instead of
+    aborting the fetch. Members are read in memory only — nothing is
+    extracted to disk, so path traversal in member names cannot write
+    files. ``max_members`` and ``max_member_bytes`` bound hostile
+    archives.
+    """
+
+    def __init__(
+        self,
+        archive: str | Path,
+        source_id: str = "archive",
+        extensions: Iterable[str] = (".md", ".txt"),
+        *,
+        max_members: int = 10_000,
+        max_member_bytes: int = 10_000_000,
+    ) -> None:
+        self._archive = Path(archive)
+        self.source_id = source_id
+        self._exts = {e.lower() for e in extensions}
+        self._max_members = max_members
+        self._max_member_bytes = max_member_bytes
+
+    def fetch(self) -> Iterable[SourceDocument]:
+        if not self._archive.is_file():
+            raise FileNotFoundError(f"archive missing: {self._archive}")
+        if self._archive.suffix.lower() == ".zip":
+            yield from self._fetch_zip()
+        elif self._archive.name.lower().endswith(_TAR_SUFFIXES):
+            yield from self._fetch_tar()
+        else:
+            raise ValueError(f"unsupported archive format: {self._archive}")
+
+    def _fetch_zip(self) -> Iterable[SourceDocument]:
+        with zipfile.ZipFile(self._archive) as zf:
+            infos = sorted(
+                (i for i in zf.infolist()
+                 if not i.is_dir()
+                 and Path(i.filename).suffix.lower() in self._exts),
+                key=lambda i: i.filename,
+            )
+            self._check_count(len(infos))
+            for info in infos:
+                try:
+                    at = datetime(*info.date_time, tzinfo=UTC).timestamp()
+                except (ValueError, TypeError):
+                    at = 0.0
+                def _read(info: zipfile.ZipInfo = info) -> bytes:
+                    return zf.read(info)
+
+                yield self._member(info.filename, info.file_size, at, _read)
+
+    def _fetch_tar(self) -> Iterable[SourceDocument]:
+        with tarfile.open(self._archive, mode="r:*") as tf:
+            members = sorted(
+                (m for m in tf.getmembers()
+                 if m.isfile()
+                 and Path(m.name).suffix.lower() in self._exts),
+                key=lambda m: m.name,
+            )
+            self._check_count(len(members))
+            for member in members:
+
+                def _read(member: tarfile.TarInfo = member) -> bytes:
+                    f = tf.extractfile(member)
+                    return f.read() if f is not None else b""
+
+                yield self._member(
+                    member.name, member.size, float(member.mtime), _read
+                )
+
+    def _check_count(self, n: int) -> None:
+        if n > self._max_members:
+            raise ValueError(
+                f"archive {self._archive} exceeds member cap "
+                f"({n} > {self._max_members})"
+            )
+
+    def _member(
+        self, name: str, size: int, at: float, read: Callable[[], bytes]
+    ) -> SourceDocument:
+        doc_id = f"{self.source_id}:{name}"
+        if size > self._max_member_bytes:
+            return SourceDocument(
+                doc_id, "", at=0.0,
+                error=(
+                    f"member exceeds byte cap "
+                    f"({size} > {self._max_member_bytes})"
+                ),
+            )
+        try:
+            text = read().decode("utf-8", errors="replace")
+        except (OSError, RuntimeError, EOFError) as exc:
+            return SourceDocument(doc_id, "", at=0.0, error=repr(exc))
+        return SourceDocument(doc_id, text, at)
