@@ -43,6 +43,11 @@ def expand_terms(tokens: list[str]) -> dict[str, float]:
                     bases.add(base + "y")
                 else:
                     bases.add(base)
+        bases |= {
+            b[:-1]
+            for b in bases
+            if len(b) >= 3 and b[-1] == b[-2] and b[-1] not in "aeiou"
+        }
         for base in bases:
             for suf in _GEN_SUFFIXES:
                 cand = base + suf
@@ -50,4 +55,15 @@ def expand_terms(tokens: list[str]) -> dict[str, float]:
                     weights.setdefault(cand, EXPANSION_WEIGHT)
             if not base.endswith("e"):
                 weights.setdefault(base + "e", EXPANSION_WEIGHT)
+            # CVC doubling: grip->gripping, run->running, stop->stopped.
+            if (
+                len(base) >= 3
+                and base[-1] not in "aeiouwxy"
+                and base[-2] in "aeiou"
+                and base[-3] not in "aeiou"
+            ):
+                for suf in ("ing", "ed"):
+                    weights.setdefault(
+                        base + base[-1] + suf, EXPANSION_WEIGHT
+                    )
     return weights

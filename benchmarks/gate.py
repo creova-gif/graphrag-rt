@@ -41,6 +41,13 @@ def check(current: dict[str, Any], baseline: dict[str, Any]) -> list[str]:
         failures.append(f"hybrid MRR regressed {b['mrr']} -> {h['mrr']}")
     if h["recall_at_k"] < current["vector_only"]["recall_at_k"]:
         failures.append("hybrid no longer beats vector-only baseline")
+    if "expansion" in baseline:
+        e, eb = current["expansion"], baseline["expansion"]
+        if e["recall_at_k"] < eb["recall_at_k"]:
+            failures.append(
+                f"expansion recall regressed "
+                f"{eb['recall_at_k']} -> {e['recall_at_k']}"
+            )
     lat = current["latency_ms"]
     if lat["reindex_p95"] > REINDEX_MOAT_MS:
         failures.append(

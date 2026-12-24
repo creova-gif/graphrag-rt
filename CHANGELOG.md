@@ -7,11 +7,17 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `--json` global CLI flag — machine-readable output for `sync`, `add`,
+  `query`, `history`, `docs`, `stats`, `audit-verify`, `verify`
+- Seeded benchmark expansion tier — 6 morphological-mismatch queries
+  scored expanded vs unexpanded (0.17 → 1.0 recall@5) and gated against
+  regression; legacy 20-query surface unchanged
 - Query expansion (`expand=` on `retrieve`, `--expand` on the CLI) —
   deterministic suffix-family widening of BM25 query terms at half
   weight, closing inflectional mismatches (`throttling` ↔ `throttle`)
-  without touching cosine/graph semantics. Seeded-suite recall verified
-  non-regressing.
+  without touching cosine/graph semantics. Covers plural/tense/adverb
+  families, `ies`→`y`, dropped-`e`, and CVC consonant doubling
+  (`grip` ↔ `gripping`). Seeded-suite recall verified non-regressing.
 - CLI `docs` and `stats` commands — inspect indexed documents and index/
   journal counters without writing Python
 - ADR-0002 — records the file-backed persistence decision (checksummed

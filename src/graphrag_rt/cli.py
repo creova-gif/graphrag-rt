@@ -25,6 +25,7 @@ import argparse
 import json
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from graphrag_rt.audit import AuditJournal
@@ -69,6 +70,13 @@ def _save_journal(journal: AuditJournal, path: Path) -> None:
     path.write_text(journal.to_jsonl(), encoding="utf-8")
 
 
+def _emit_json(args: argparse.Namespace, obj: object) -> bool:
+    if not args.json:
+        return False
+    print(json.dumps(obj, sort_keys=True))
+    return True
+
+
 def _cmd_add(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
@@ -78,6 +86,8 @@ def _cmd_add(args: argparse.Namespace) -> int:
                           journal=journal)
     _save_index(index, args.index)
     _save_journal(journal, args.journal)
+    if _emit_json(args, asdict(rep)):
+        return 0
     print(
         f"ingested {args.doc_id}: +{rep.chunks_added} chunks, "
         f"{rep.chunks_reused} reused, {rep.chunks_superseded} superseded"
@@ -104,6 +114,8 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     )
     _save_index(index, args.index)
     _save_journal(journal, args.journal)
+    if _emit_json(args, asdict(report)):
+        return 0
     print(
         f"sync: {report.docs_seen} seen, {report.docs_changed} changed, "
         f"{report.docs_removed} removed, "
@@ -132,6 +144,28 @@ def _cmd_query(args: argparse.Namespace) -> int:
         journal=journal,
     )
     _save_journal(journal, args.journal)
+    if _emit_json(
+        args,
+        {
+            "query": args.text,
+            "hits": [
+                {
+                    "rank": rank,
+                    "doc_id": h.chunk.doc_id,
+                    "sha256": h.chunk.sha256,
+                    "score": h.score,
+                    "channels": h.channels,
+                    "text": h.chunk.text,
+                    "witness_path": [
+                        {"src": e.src, "dst": e.dst, "kind": str(e.kind)}
+                        for e in h.witness_path
+                    ],
+                }
+                for rank, h in enumerate(hits, 1)
+            ],
+        },
+    ):
+        return 0
     for rank, hit in enumerate(hits, 1):
         ch = {k: round(v, 4) for k, v in hit.channels.items() if v}
         print(f"{rank}. [{hit.chunk.doc_id}] score={hit.score:.4f} {ch}")
@@ -149,6 +183,19 @@ def _cmd_history(args: argparse.Namespace) -> int:
     if not versions:
         print(f"no chunk {args.sha256}", file=sys.stderr)
         return 1
+    if _emit_json(
+        args,
+        [
+            {
+                "sha256": c.sha256,
+                "valid_from": c.valid_from,
+                "valid_to": c.valid_to,
+                "text": c.text,
+            }
+            for c in versions
+        ],
+    ):
+        return 0
     for c in versions:
         to = "live" if c.valid_to is None else f"superseded@{c.valid_to}"
         print(f"{c.sha256[:16]} from={c.valid_from} {to}: {c.text[:100]}")
@@ -158,6 +205,19 @@ def _cmd_history(args: argparse.Namespace) -> int:
 def _cmd_docs(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     live_chunk_ids = {c.sha256 for c in index.chunks()}
+    if _emit_json(
+        args,
+        [
+            {
+                "doc_id": d,
+                "live_chunks": sum(
+                    1 for c in index.doc_membership(d) if c in live_chunk_ids
+                ),
+            }
+            for d in sorted(index.doc_ids())
+        ],
+    ):
+        return 0
     for doc_id in sorted(index.doc_ids()):
         membership = index.doc_membership(doc_id)
         live = sum(1 for cid in membership if cid in live_chunk_ids)
@@ -170,6 +230,16 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
     docs = sum(1 for d in index.doc_ids() if index.doc_membership(d))
+    if _emit_json(
+        args,
+        {
+            "docs": docs,
+            "chunks": len(index.chunks()),
+            "edges": len(index.edges()),
+            "audit_events": len(journal.events()),
+        },
+    ):
+        return 0
     print(
         f"docs={docs} chunks={len(index.chunks())} edges={len(index.edges())} "
         f"audit_events={len(journal.events())}"
@@ -180,6 +250,8 @@ def _cmd_stats(args: argparse.Namespace) -> int:
 def _cmd_audit_verify(args: argparse.Namespace) -> int:
     journal = _load_journal(args.journal)
     if journal.verify():
+        if _emit_json(args, {"ok": True}):
+            return 0
         print("audit chain OK")
         return 0
     print("audit chain BROKEN", file=sys.stderr)
@@ -188,6 +260,8 @@ def _cmd_audit_verify(args: argparse.Namespace) -> int:
 
 def _cmd_verify(args: argparse.Namespace) -> int:
     _load_index(args.index)  # raises SystemExit on checksum mismatch
+    if _emit_json(args, {"ok": True}):
+        return 0
     print("snapshot checksum OK")
     return 0
 
@@ -200,6 +274,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="index snapshot path (default: index.snapshot.json)")
     parser.add_argument("--journal", type=Path, default=Path("audit.jsonl"),
                         help="audit journal path (default: audit.jsonl)")
+    parser.add_argument("--json", action="store_true",
+                        help="emit machine-readable JSON instead of text")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("add", help="ingest a single document file")

@@ -34,3 +34,6 @@
 - [x] Add deterministic query expansion behind expand=/​--expand
       (evidence: text.py expand_terms, retrieve.py weighted BM25, tests —
       suffix-mismatch mechanism + seeded-corpus recall non-regression)
+- [x] Add --json machine output and a gated expansion benchmark tier
+      (evidence: cli.py _emit_json; corpus.py MORPH_PAIRS + run_benchmark
+      expansion metric 0.17→1.0 recall@5; gate.py expansion regression check)

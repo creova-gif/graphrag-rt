@@ -11,8 +11,13 @@
     "recall_at_k": 0.55,
     "mrr": 0.9318181818181818
   },
+  "expansion": {
+    "queries": 6,
+    "recall_at_k": 1.0,
+    "unexpanded_recall_at_k": 0.16666666666666666
+  },
   "latency_ms": {
-    "reindex_p95": 0.43199999981879955,
-    "query_p95": 1.7457909998483956
+    "reindex_p95": 0.38454199966508895,
+    "query_p95": 6.920416999491863
   }
 }

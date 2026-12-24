@@ -152,3 +152,40 @@ def test_docs_and_stats(state, tmp_path, capsys) -> None:
     out = capsys.readouterr().out
     assert out.startswith("docs=1")
     assert "audit_events=" in out
+
+
+def test_json_output_stats_and_docs(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc_dir = tmp_path / "docs"
+    doc_dir.mkdir()
+    (doc_dir / "a.txt").write_text("alpha content")
+    _run(idx, journal, "sync", str(doc_dir), "--at", "1.0")
+
+    capsys.readouterr()
+    argv = ["--index", str(idx), "--journal", str(journal), "--json"]
+    assert main(argv + ["stats"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["docs"] == 1
+    assert payload["audit_events"] >= 1
+
+    assert main(argv + ["docs"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == [{"doc_id": "fs:a.txt", "live_chunks": 1}]
+
+    assert main(argv + ["query", "alpha"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["query"] == "alpha"
+    assert payload["hits"][0]["doc_id"] == "fs:a.txt"
+
+
+def test_json_sync_report(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc_dir = tmp_path / "docs"
+    doc_dir.mkdir()
+    (doc_dir / "a.txt").write_text("alpha content")
+    capsys.readouterr()
+    argv = ["--index", str(idx), "--journal", str(journal), "--json"]
+    assert main(argv + ["sync", str(doc_dir), "--at", "1.0"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["docs_seen"] == 1
+    assert payload["chunks_added"] == 1

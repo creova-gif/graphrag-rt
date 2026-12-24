@@ -23,6 +23,28 @@ class BenchQuery:
     at: float | None = None
 
 
+MORPH_PAIRS: tuple[tuple[str, str], ...] = (
+    ("the condensers drain through insulated jackets", "condenser jackets drain"),
+    ("braking resistors shed heat during descents", "brake resistor descent"),
+    ("worn gaskets cycling under steady pressure", "gasket cycles"),
+    ("sealed pistons firing during ascent", "piston fires"),
+    ("the uplinks failing intermittently at dusk", "uplink fails"),
+    ("governed turbines spin inside shielded housings", "governing turbine housing"),
+)
+
+
+def build_morph_queries() -> list[BenchQuery]:
+    """Queries whose gold doc is reachable only via query expansion.
+
+    Separate from ``build_corpus``'s 20-query surface; ``run_benchmark``
+    scores these under ``expand=True`` (and once without for the delta).
+    """
+    return [
+        BenchQuery(query=q, gold_substring=" ".join(text.split()[-2:]))
+        for text, q in MORPH_PAIRS
+    ]
+
+
 def build_corpus(seed: int = 7) -> tuple[list[BenchDoc], list[BenchQuery]]:
     """20 queries: 10 multi-hop + 10 contradictory-update (5 current, 5 as-of)."""
     rng = random.Random(seed)
@@ -80,4 +102,10 @@ def build_corpus(seed: int = 7) -> tuple[list[BenchDoc], list[BenchQuery]]:
                 text=f"the {w[0]} {w[1]} rests near the {w[2]} estuary",
             )
         )
+    # Morphological-mismatch docs: every content token in the paired
+    # query requires suffix-family expansion to reach the gold paragraph,
+    # so expansion is the only channel able to retrieve them. Indexed
+    # alongside the rest so they also widen the ranking field.
+    for i, (text, _) in enumerate(MORPH_PAIRS):
+        docs.append(BenchDoc(doc_id=f"morph-{i:03d}", text=text))
     return docs, queries

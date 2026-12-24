@@ -73,6 +73,7 @@ graphrag-rt --index idx.json --journal audit.jsonl sync corpus.zip   # archives 
 graphrag-rt --index idx.json query "bridge failure modes" --explain
 graphrag-rt --index idx.json query "capacitor specs" --at 1700000000.0
 graphrag-rt --index idx.json query "throttling" --expand   # suffix variants
+graphrag-rt --index idx.json --json stats                  # machine-readable
 graphrag-rt --index idx.json docs                     # live/removed per doc
 graphrag-rt --index idx.json --journal audit.jsonl stats
 graphrag-rt --index idx.json --journal audit.jsonl audit-verify

@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from benchmarks.corpus import build_corpus
+from benchmarks.corpus import build_corpus, build_morph_queries
 from graphrag_rt.embeddings import HashEmbedder
 from graphrag_rt.index import InMemoryIndex
 from graphrag_rt.ingest import ingest_document
@@ -88,6 +88,20 @@ def run_benchmark(seed: int = 7) -> dict[str, Any]:
     h_recall, h_mrr = _recall_and_mrr(hybrid_ranks)
     v_recall, v_mrr = _recall_and_mrr(vector_ranks)
 
+    # Expansion tier: queries whose gold is reachable only via suffix
+    # families — reported expanded and unexpanded so the delta is visible.
+    exp_ranks: list[int | None] = []
+    base_ranks: list[int | None] = []
+    for q in build_morph_queries():
+        exp = retrieve(
+            index, embedder, q.query, top_k=TOP_K, at=q.at, expand=True
+        )
+        base = retrieve(index, embedder, q.query, top_k=TOP_K, at=q.at)
+        exp_ranks.append(_gold_rank(exp, q.gold_substring))
+        base_ranks.append(_gold_rank(base, q.gold_substring))
+    e_recall, _ = _recall_and_mrr(exp_ranks)
+    b_recall, _ = _recall_and_mrr(base_ranks)
+
     return {
         "tier": "synthetic",
         "seed": seed,
@@ -95,6 +109,11 @@ def run_benchmark(seed: int = 7) -> dict[str, Any]:
         "top_k": TOP_K,
         "hybrid": {"recall_at_k": h_recall, "mrr": h_mrr},
         "vector_only": {"recall_at_k": v_recall, "mrr": v_mrr},
+        "expansion": {
+            "queries": len(build_morph_queries()),
+            "recall_at_k": e_recall,
+            "unexpanded_recall_at_k": b_recall,
+        },
         "latency_ms": {
             "reindex_p95": min(reindex_p95s),
             "query_p95": _p95(query_ms),

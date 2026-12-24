@@ -26,3 +26,10 @@ def test_expand_terms_short_tokens_untouched() -> None:
 def test_expand_terms_recovers_dropped_e() -> None:
     w = expand_terms(["throttling"])
     assert w["throttle"] == EXPANSION_WEIGHT
+
+
+def test_expand_terms_consonant_doubling() -> None:
+    w = expand_terms(["grip"])
+    assert w["gripping"] == EXPANSION_WEIGHT
+    w = expand_terms(["gripping"])
+    assert w["grip"] == EXPANSION_WEIGHT
