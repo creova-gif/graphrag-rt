@@ -111,6 +111,9 @@ class AclIndex:
     def set_doc_membership(self, doc_id: str, chunk_ids: Iterable[str]) -> None:
         self._inner.set_doc_membership(doc_id, chunk_ids)
 
+    def compact(self, before: float) -> int:
+        return self._inner.compact(before)
+
     # ---- reads restricted to allowed ----
     def chunks(self, at: float | None = None) -> tuple[Chunk, ...]:
         return tuple(

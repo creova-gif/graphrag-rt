@@ -11,7 +11,7 @@ import hashlib
 import json
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, Protocol, TypeVar, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from graphrag_rt.models import Chunk, Edge
 from graphrag_rt.text import tokenize
@@ -32,6 +32,7 @@ class Index(Protocol):
     ) -> None: ...
     def doc_membership(self, doc_id: str) -> frozenset[str]: ...
     def doc_ids(self) -> frozenset[str]: ...
+    def compact(self, before: float) -> int: ...
     def set_doc_membership(self, doc_id: str, chunk_ids: Iterable[str]) -> None: ...
     def referring_docs(self, chunk_id: str) -> frozenset[str]: ...
     def chunks(self, at: float | None = None) -> tuple[Chunk, ...]: ...
@@ -53,13 +54,25 @@ class _Versioned(Protocol):
     def valid_to(self) -> float | None: ...
 
 
-_V = TypeVar("_V", bound=_Versioned)
-
-
 def _valid_at(valid_from: float, valid_to: float | None, at: float | None) -> bool:
     if at is None:
         return valid_to is None
     return valid_from <= at and (valid_to is None or valid_to > at)
+
+
+def _prune_cut(versions: Sequence[_Versioned], before: float) -> int:
+    """Index where retained history starts for a version list.
+
+    Pruning must cut whole generations: keeping an open record while
+    dropping the flip record that closed it would resurrect a dead
+    identity. Cutting through the last old closed record preserves
+    every still-visible record and fully removes dead-and-old history.
+    """
+    cut = -1
+    for i, v in enumerate(versions):
+        if v.valid_to is not None and v.valid_to <= before:
+            cut = i
+    return cut + 1
 
 
 class InMemoryIndex:
@@ -130,6 +143,40 @@ class InMemoryIndex:
     def set_doc_membership(self, doc_id: str, chunk_ids: Iterable[str]) -> None:
         self._doc_membership[doc_id] = set(chunk_ids)
 
+    def compact(self, before: float) -> int:
+        """Drop chunk/edge versions superseded at or before ``before``.
+
+        Retention pruning: superseded-at-``before`` history is destroyed,
+        so as-of queries at earlier timestamps stop seeing those records.
+        Returns the number of version records removed.
+        """
+        removed = 0
+        for cid in list(self._chunk_versions):
+            kept = self._chunk_versions[cid][_prune_cut(self._chunk_versions[cid], before):]
+            removed += len(self._chunk_versions[cid]) - len(kept)
+            if kept:
+                self._chunk_versions[cid] = kept
+                continue
+            del self._chunk_versions[cid]
+            self._vectors.pop(cid, None)
+            self._len.pop(cid, None)
+            for tf in (self._tf.pop(cid, None) or {}):
+                postings = self._postings.get(tf)
+                if postings is not None:
+                    postings.pop(cid, None)
+                    if not postings:
+                        del self._postings[tf]
+        for key in list(self._edge_versions):
+            e_kept = self._edge_versions[key][_prune_cut(self._edge_versions[key], before):]
+            removed += len(self._edge_versions[key]) - len(e_kept)
+            if e_kept:
+                self._edge_versions[key] = e_kept
+            else:
+                del self._edge_versions[key]
+        for ids in self._doc_membership.values():
+            ids.intersection_update(self._chunk_versions)
+        return removed
+
     def referring_docs(self, chunk_id: str) -> frozenset[str]:
         return frozenset(
             d for d, ids in self._doc_membership.items() if chunk_id in ids
@@ -149,12 +196,25 @@ class InMemoryIndex:
         )
 
     @staticmethod
-    def _version_index(versions: Sequence[_V], at: float) -> int | None:
-        """Index of the version valid at ``at``, or None."""
+    def _version_index(versions: Sequence[_Versioned], at: float) -> int | None:
+        """Index of the version visible at ``at``, or None.
+
+        Each record is an observation: an open record is observed at its
+        ``valid_from``; a closed (flip) record at its ``valid_to``. The
+        latest observation at or before ``at`` decides visibility, so a
+        flip record blocks the earlier open record it replaced —
+        otherwise superseded chunks would leak into post-supersede
+        as-of queries.
+        """
+        idx = None
         for i, v in enumerate(versions):
-            if _valid_at(v.valid_from, v.valid_to, at):
-                return i
-        return None
+            obs = v.valid_from if v.valid_to is None else v.valid_to
+            if obs <= at:
+                idx = i
+        if idx is None:
+            return None
+        v = versions[idx]
+        return idx if _valid_at(v.valid_from, v.valid_to, at) else None
 
     def edges(self, at: float | None = None) -> tuple[Edge, ...]:
         if at is None:

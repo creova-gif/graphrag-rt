@@ -2,6 +2,7 @@ import pytest
 
 from graphrag_rt.embeddings import HashEmbedder
 from graphrag_rt.index import InMemoryIndex
+from graphrag_rt.ingest import ingest_document
 from graphrag_rt.models import Chunk, Edge, EdgeKind
 
 
@@ -89,3 +90,13 @@ def test_edge_versions_exposes_full_history() -> None:
     assert history[0].valid_to is None
     assert history[1].valid_to == 4.0
     assert idx.edge_versions(("x", "y", "NEXT")) == ()
+
+
+def test_as_of_after_supersede_hides_dead_chunk() -> None:
+    # Regression: a superseded chunk must not leak into as-of queries at
+    # times after its valid_to — the flip record blocks the open one.
+    idx = InMemoryIndex()
+    ingest_document(idx, HashEmbedder(), "d", "v1 para", at=1.0)
+    ingest_document(idx, HashEmbedder(), "d", "v2 para", at=2.0)
+    assert [c.text for c in idx.chunks(at=1.5)] == ["v1 para"]
+    assert [c.text for c in idx.chunks(at=2.5)] == ["v2 para"]

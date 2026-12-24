@@ -38,6 +38,7 @@ from graphrag_rt.connectors import (
 from graphrag_rt.embeddings import HashEmbedder
 from graphrag_rt.index import InMemoryIndex
 from graphrag_rt.ingest import ingest_document
+from graphrag_rt.models import Chunk
 from graphrag_rt.retrieve import ALL_CHANNELS, retrieve
 
 
@@ -247,6 +248,79 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    before = {c.sha256: c for c in index.chunks(at=args.from_at)}
+    after = {c.sha256: c for c in index.chunks(at=args.to_at)}
+    added = {cid: after[cid] for cid in after.keys() - before.keys()}
+    removed = {cid: before[cid] for cid in before.keys() - after.keys()}
+
+    per_doc: dict[str, dict[str, list[Chunk]]] = {}
+
+    def _bucket(cid: str, chunk: Chunk, key: str) -> None:
+        docs = index.referring_docs(cid) or {chunk.doc_id}
+        for d in docs:
+            if args.doc and d != args.doc:
+                continue
+            per_doc.setdefault(d, {"added": [], "removed": []})[key].append(
+                chunk
+            )
+
+    for cid, chunk in sorted(added.items()):
+        _bucket(cid, chunk, "added")
+    for cid, chunk in sorted(removed.items()):
+        _bucket(cid, chunk, "removed")
+
+    if _emit_json(
+        args,
+        {
+            "from": args.from_at,
+            "to": args.to_at,
+            "docs": [
+                {
+                    "doc_id": d,
+                    "added": [
+                        {"sha256": c.sha256, "text": c.text}
+                        for c in v["added"]
+                    ],
+                    "removed": [
+                        {"sha256": c.sha256, "text": c.text}
+                        for c in v["removed"]
+                    ],
+                }
+                for d, v in sorted(per_doc.items())
+            ],
+        },
+    ):
+        return 0
+    if not per_doc:
+        print("no changes")
+        return 0
+    print(f"diff {args.from_at} -> {args.to_at}")
+    for doc_id, v in sorted(per_doc.items()):
+        print(f"{doc_id}: +{len(v['added'])}/-{len(v['removed'])} chunks")
+        for c in v["added"]:
+            print(f"  + {c.text[:120]}")
+        for c in v["removed"]:
+            print(f"  - {c.text[:120]}")
+    return 0
+
+
+def _cmd_compact(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    removed = index.compact(args.before)
+    journal.record(
+        "compact", args.before, {"pruned_versions": str(removed)}
+    )
+    _save_index(index, args.index)
+    _save_journal(journal, args.journal)
+    if _emit_json(args, {"pruned_versions": removed}):
+        return 0
+    print(f"compact: pruned {removed} superseded versions before {args.before}")
+    return 0
+
+
 def _cmd_audit_verify(args: argparse.Namespace) -> int:
     journal = _load_journal(args.journal)
     if journal.verify():
@@ -300,6 +374,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--expand", action="store_true",
                    help="expand query terms over suffix variants (bm25 only)")
     p.set_defaults(func=_cmd_query)
+
+    p = sub.add_parser("diff", help="chunk changes between two timestamps")
+    p.add_argument("--from", dest="from_at", type=float, required=True)
+    p.add_argument("--to", dest="to_at", type=float, default=None)
+    p.add_argument("--doc", default=None, help="restrict to one doc_id")
+    p.set_defaults(func=_cmd_diff)
+
+    p = sub.add_parser("compact",
+                       help="drop versions superseded before a timestamp")
+    p.add_argument("--before", type=float, required=True)
+    p.set_defaults(func=_cmd_compact)
 
     p = sub.add_parser("history", help="version timeline of one chunk sha256")
     p.add_argument("sha256")

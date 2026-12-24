@@ -189,3 +189,43 @@ def test_json_sync_report(state, tmp_path, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["docs_seen"] == 1
     assert payload["chunks_added"] == 1
+
+
+def test_diff_shows_chunk_changes(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "d.txt"
+    doc.write_text("original paragraph one\n\noriginal paragraph two")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    doc.write_text("original paragraph one\n\nrevised paragraph two")
+    _run(idx, journal, "add", "d", str(doc), "--at", "2.0")
+
+    capsys.readouterr()
+    assert _run(idx, journal, "diff", "--from", "1.0", "--to", "2.0") == 0
+    out = capsys.readouterr().out
+    assert "d: +1/-1 chunks" in out
+    assert "+ revised paragraph two" in out
+    assert "- original paragraph two" in out
+
+    # Unchanged time window shows nothing.
+    assert _run(idx, journal, "diff", "--from", "0.0", "--to", "0.5") == 0
+    assert "no changes" in capsys.readouterr().out
+
+
+def test_compact_prunes_superseded_versions(state, tmp_path, capsys) -> None:
+    idx, journal = state
+    doc = tmp_path / "d.txt"
+    doc.write_text("v1 text")
+    _run(idx, journal, "add", "d", str(doc), "--at", "1.0")
+    doc.write_text("v2 text")
+    _run(idx, journal, "add", "d", str(doc), "--at", "2.0")
+
+    capsys.readouterr()
+    assert _run(idx, journal, "compact", "--before", "2.5") == 0
+    assert "pruned" in capsys.readouterr().out
+
+    # v1 history is gone: current queries still work, as-of before the
+    # supersede no longer sees the pruned generation.
+    assert _run(idx, journal, "query", "v2") == 0
+    assert "v2 text" in capsys.readouterr().out
+    assert _run(idx, journal, "query", "v1", "--at", "1.0") == 0
+    assert "no hits" in capsys.readouterr().out

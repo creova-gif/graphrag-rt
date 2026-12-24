@@ -75,6 +75,8 @@ graphrag-rt --index idx.json query "capacitor specs" --at 1700000000.0
 graphrag-rt --index idx.json query "throttling" --expand   # suffix variants
 graphrag-rt --index idx.json --json stats                  # machine-readable
 graphrag-rt --index idx.json docs                     # live/removed per doc
+graphrag-rt --index idx.json diff --from <t0> --to <t1>  # churn between two times
+graphrag-rt --index idx.json compact --before <t>     # drop superseded history
 graphrag-rt --index idx.json --journal audit.jsonl stats
 graphrag-rt --index idx.json --journal audit.jsonl audit-verify
 graphrag-rt --index idx.json verify   # snapshot checksum
