@@ -76,6 +76,7 @@ graphrag-rt --index idx.json query "throttling" --expand   # suffix variants
 graphrag-rt --index idx.json --json stats                  # machine-readable
 graphrag-rt --index idx.json docs                     # live/removed per doc
 graphrag-rt --index idx.json diff --from <t0> --to <t1>  # churn between two times
+graphrag-rt --index idx.json forget <doc-id>           # tombstone a doc
 graphrag-rt --index idx.json compact --before <t>     # drop superseded history
 graphrag-rt --index idx.json --journal audit.jsonl stats
 graphrag-rt --index idx.json --journal audit.jsonl audit-verify

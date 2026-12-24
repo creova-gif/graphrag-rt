@@ -9,7 +9,11 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `diff --from/--to` — added/removed chunk view between two
   observation times; `compact --before` — retention bound that prunes
-  superseded version history by whole generations (PR-25)
+  superseded version history by whole generations; `forget <doc>` —
+  tombstone a document's chunks (the forget+compact pair is the
+  erasure path); as-of visibility now selects by observation order so
+  superseded records can never leak into later queries (PR-25, PR-26,
+  ADR-0003)
 - `--json` global CLI flag — machine-readable output for `sync`, `add`,
   `query`, `history`, `docs`, `stats`, `audit-verify`, `verify`
 - Seeded benchmark expansion tier — 6 morphological-mismatch queries

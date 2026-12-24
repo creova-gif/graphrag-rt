@@ -229,3 +229,44 @@ def test_compact_prunes_superseded_versions(state, tmp_path, capsys) -> None:
     assert "v2 text" in capsys.readouterr().out
     assert _run(idx, journal, "query", "v1", "--at", "1.0") == 0
     assert "no hits" in capsys.readouterr().out
+
+
+def test_forget_tombstones_doc_and_shared_chunks_survive(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = tmp_path / "idx.json"
+    journal = tmp_path / "audit.jsonl"
+    shared = "shared paragraph about caches"
+    (tmp_path / "a.txt").write_text(f"{shared}\n\nalpine marmot text")
+    (tmp_path / "b.txt").write_text(f"{shared}\n\nbirch swallow text")
+    assert _run(state, journal, "add", "a", str(tmp_path / "a.txt"), "--at", "1.0") == 0
+    assert _run(state, journal, "add", "b", str(tmp_path / "b.txt"), "--at", "1.0") == 0
+    capsys.readouterr()
+
+    assert _run(state, journal, "forget", "a", "--at", "2.0") == 0
+    assert "1 chunks superseded" in capsys.readouterr().out
+
+    # Present: doc a is gone, doc b keeps the shared paragraph live.
+    assert _run(state, journal, "query", "alpine", "--channels", "bm25") == 0
+    assert "no hits" in capsys.readouterr().out
+    assert _run(state, journal, "query", "caches", "--channels", "bm25") == 0
+    assert "shared paragraph about caches" in capsys.readouterr().out
+    # Past: the doc's chunks are still visible before the tombstone.
+    assert _run(state, journal, "query", "alpine", "--at", "1.5",
+                "--channels", "bm25") == 0
+    assert "alpine marmot text" in capsys.readouterr().out
+    # And the erasure pair works: compact destroys the history entirely.
+    assert _run(state, journal, "compact", "--before", "2.0") == 0
+    capsys.readouterr()
+    assert _run(state, journal, "query", "alpine", "--at", "1.5",
+                "--channels", "bm25") == 0
+    assert "no hits" in capsys.readouterr().out
+
+
+def test_forget_unknown_doc_is_noop(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = tmp_path / "idx.json"
+    journal = tmp_path / "audit.jsonl"
+    assert _run(state, journal, "forget", "missing") == 0
+    assert "0 chunks superseded" in capsys.readouterr().out

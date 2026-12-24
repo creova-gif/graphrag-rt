@@ -12,6 +12,9 @@ Commands:
 - ``query  <text>``           hybrid retrieve (``--top-k``, ``--at``,
                               ``--explain``, ``--channels``)
 - ``history <sha256>``        full version timeline of one chunk
+- ``diff --from/--to``        added/removed chunks between two times
+- ``forget <doc-id>``         tombstone the doc's chunks (``--at`` stamps)
+- ``compact --before``        destroy superseded history before a time
 - ``docs``                    list indexed documents and live state
 - ``stats``                   index and journal counters
 - ``audit-verify``            verify the journal hash chain (exit 1 on break)
@@ -37,7 +40,7 @@ from graphrag_rt.connectors import (
 )
 from graphrag_rt.embeddings import HashEmbedder
 from graphrag_rt.index import InMemoryIndex
-from graphrag_rt.ingest import ingest_document
+from graphrag_rt.ingest import forget_document, ingest_document
 from graphrag_rt.models import Chunk
 from graphrag_rt.retrieve import ALL_CHANNELS, retrieve
 
@@ -306,6 +309,19 @@ def _cmd_diff(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_forget(args: argparse.Namespace) -> int:
+    index = _load_index(args.index)
+    journal = _load_journal(args.journal)
+    at = args.at if args.at is not None else time.time()
+    removed = forget_document(index, args.doc_id, at=at, journal=journal)
+    _save_index(index, args.index)
+    _save_journal(journal, args.journal)
+    if _emit_json(args, {"doc_id": args.doc_id, "superseded": removed}):
+        return 0
+    print(f"forgot {args.doc_id}: {removed} chunks superseded at {at}")
+    return 0
+
+
 def _cmd_compact(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
@@ -380,6 +396,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--to", dest="to_at", type=float, default=None)
     p.add_argument("--doc", default=None, help="restrict to one doc_id")
     p.set_defaults(func=_cmd_diff)
+
+    p = sub.add_parser("forget", help="tombstone all of a document's chunks")
+    p.add_argument("doc_id")
+    p.add_argument("--at", type=float, default=None)
+    p.set_defaults(func=_cmd_forget)
 
     p = sub.add_parser("compact",
                        help="drop versions superseded before a timestamp")

@@ -45,6 +45,42 @@ def split_paragraphs(text: str) -> list[str]:
     return [p for p in (b.strip() for b in _PARA_SPLIT.split(text)) if p]
 
 
+def forget_document(
+    index: Index,
+    doc_id: str,
+    at: float,
+    journal: AuditJournal | None = None,
+) -> int:
+    """Tombstone every chunk ``doc_id`` contributes at ``at``.
+
+    Shared chunks survive (other documents still assert them); every
+    edge internal to the document's membership dies with it. Superseded
+    history stays queryable via ``--at`` until ``compact`` destroys it —
+    together they form the erasure path: forget, then compact.
+    """
+    members = set(index.doc_membership(doc_id))
+    if not members:
+        return 0
+    orphans = {
+        cid for cid in members if not (index.referring_docs(cid) - {doc_id})
+    }
+    index.supersede_chunks(orphans, at)
+    index.supersede_edges_touching(orphans, at)
+    doomed = [
+        e.key() for e in index.edges()
+        if e.src in members and e.dst in members
+    ]
+    index.supersede_edges(doomed, at)
+    index.set_doc_membership(doc_id, ())
+    if journal is not None:
+        journal.record(
+            "forget",
+            at,
+            {"doc_id": doc_id, "superseded": str(len(orphans))},
+        )
+    return len(orphans)
+
+
 def ingest_document(
     index: Index,
     embedder: EmbeddingProvider,

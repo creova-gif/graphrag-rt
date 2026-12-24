@@ -39,3 +39,5 @@
       expansion metric 0.17→1.0 recall@5; gate.py expansion regression check)
 - [x] Add temporal diff and retention compaction commands; fix as-of
   visibility so superseded records never leak into later observations
+- [x] Add forget (tombstone) command completing the erasure path with
+  compact; record temporal semantics in ADR-0003
