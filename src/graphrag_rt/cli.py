@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from dataclasses import asdict
@@ -55,9 +56,23 @@ def _load_index(path: Path) -> InMemoryIndex:
         raise SystemExit(f"error: index snapshot {path} failed integrity check: {exc}")
 
 
-def _save_index(index: InMemoryIndex, path: Path) -> None:
+def _atomic_write(path: Path, text: str) -> None:
+    """Write ``text`` to ``path`` atomically: tmp file, fsync, rename.
+
+    A crash mid-write must never leave a torn state file — the checksum
+    is only meaningful if the last complete write survives.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(index.dump(), sort_keys=True), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8") as fh:
+        fh.write(text)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp, path)
+
+
+def _save_index(index: InMemoryIndex, path: Path) -> None:
+    _atomic_write(path, json.dumps(index.dump(), sort_keys=True))
 
 
 def _load_journal(path: Path) -> AuditJournal:
@@ -70,8 +85,7 @@ def _load_journal(path: Path) -> AuditJournal:
 
 
 def _save_journal(journal: AuditJournal, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(journal.to_jsonl(), encoding="utf-8")
+    _atomic_write(path, journal.to_jsonl())
 
 
 def _emit_json(args: argparse.Namespace, obj: object) -> bool:

@@ -33,7 +33,9 @@
 - **State-file boundary.** The CLI loads index snapshots and audit
   journals from operator-supplied paths. Both are integrity-checked on
   load (snapshot checksum, journal hash chain); tampered state aborts
-  the command rather than serving unverified data.
+  the command rather than serving unverified data. Writes are atomic —
+  temp file, fsync, rename — so a crash mid-save leaves the last complete
+  state intact instead of a torn file the checksum would reject.
 - **Retrieval boundary.** The ACL filter is applied *before* scoring, inside
   `ee/`, so unauthorized chunks never reach BM25/vector/graph scoring or the
   result set. Fail-closed: a principal with no matching ACL sees nothing.

@@ -270,3 +270,25 @@ def test_forget_unknown_doc_is_noop(
     journal = tmp_path / "audit.jsonl"
     assert _run(state, journal, "forget", "missing") == 0
     assert "0 chunks superseded" in capsys.readouterr().out
+
+
+def test_state_saves_are_atomic_and_leave_no_tmp(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = tmp_path / "idx.json"
+    journal = tmp_path / "audit.jsonl"
+    doc = tmp_path / "d.txt"
+    doc.write_text("atomic write text")
+    assert _run(state, journal, "add", "d", str(doc)) == 0
+    capsys.readouterr()
+    # Both state files exist, no torn tmp files linger, and both verify.
+    assert not list(tmp_path.glob("*.tmp"))
+    assert _run(state, journal, "verify") == 0
+    assert _run(state, journal, "audit-verify") == 0
+    capsys.readouterr()
+    # A second write replaces cleanly rather than appending or corrupting.
+    doc.write_text("atomic write text v2")
+    assert _run(state, journal, "add", "d", str(doc)) == 0
+    assert _run(state, journal, "verify") == 0
+    assert "checksum OK" in capsys.readouterr().out
+    assert not list(tmp_path.glob("*.tmp"))

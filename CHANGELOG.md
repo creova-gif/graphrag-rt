@@ -7,6 +7,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Atomic state writes — snapshot and journal saves go through
+  temp-file + fsync + rename so a crash mid-save can never produce
+  torn state that fails the integrity check on next load (PR-27)
 - `diff --from/--to` — added/removed chunk view between two
   observation times; `compact --before` — retention bound that prunes
   superseded version history by whole generations; `forget <doc>` —

@@ -41,3 +41,5 @@
   visibility so superseded records never leak into later observations
 - [x] Add forget (tombstone) command completing the erasure path with
   compact; record temporal semantics in ADR-0003
+- [x] Make CLI state writes atomic (tmp + fsync + rename) so crashes can
+  never leave torn snapshots or journals
