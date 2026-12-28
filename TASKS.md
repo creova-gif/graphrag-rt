@@ -45,3 +45,5 @@
   never leave torn snapshots or journals
 - [x] Cut the 0.2.0 release metadata and gate release artifact builds in CI
       (evidence: pyproject.toml, src/graphrag_rt/__init__.py, CHANGELOG.md, .github/workflows/ci.yml; `uv build` produces sdist + wheel)
+- [x] Add tag-triggered PyPI Trusted Publishing release workflow and document external setup
+      (evidence: .github/workflows/release.yml, CONTRIBUTING.md)

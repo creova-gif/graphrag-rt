@@ -45,3 +45,17 @@ plan as an implemented moat.
 
 Non-trivial architectural choices get an ADR in `docs/adr/` — follow
 the structure of `0001-domain-model.md`.
+
+## Release
+
+1. Move the completed `CHANGELOG.md` entries from `Unreleased` into a
+   dated version section.
+2. Keep `pyproject.toml` and `graphrag_rt.__version__` on the same
+   version.
+3. Verify the full gates, then build `python -m build --sdist --wheel`.
+4. Commit the release metadata and tag it `vX.Y.Z`.
+5. Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds
+   the artifacts and publishes through PyPI Trusted Publishing from the
+   `pypi` GitHub environment. External setup still required before the
+   first publish: a GitHub remote, a PyPI project/trusted publisher for
+   this workflow, and the protected `pypi` environment.
