@@ -1,5 +1,7 @@
 # GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine
 
+[![CI](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml)
+
 An embeddable retrieval engine for corpora that change. Edits re-index
 only the paragraphs that changed, superseded facts stay queryable by
 time, and every answer carries a witness path plus a hash-chained audit
@@ -10,8 +12,8 @@ afterthought.
   chunks; superseded edges get `valid_to` (reindex p95 ~0.1–0.4ms
   on the seeded corpus; see `benchmarks/results.json`)
 - **Hybrid retrieval** — RRF over BM25, dense cosine, and 2-hop graph
-  PageRank. On the seeded 20-query benchmark: recall@5 **0.9** hybrid vs
-  **0.55** vector-only (`tier=synthetic`)
+  PageRank. On the seeded 20-query benchmark: recall@5 **0.95** hybrid vs
+  **0.5** vector-only (`tier=synthetic`)
 - **Query-time provenance** — `explain=True` returns the shortest
   seed→hit witness path for graph-carried results
 - **Time travel** — every edge is temporally versioned; `retrieve(at=t)`
