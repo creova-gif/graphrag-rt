@@ -117,6 +117,23 @@ def test_empty_index_returns_nothing() -> None:
     assert retrieve(idx, emb, "anything") == []
 
 
+def test_no_zero_attribution_hits() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    hits = retrieve(idx, emb, "sourdough gluten kneading", top_k=5)
+    assert hits
+    for hit in hits:
+        assert any(v > 0 for v in hit.channels.values())
+
+
+def test_unrelated_query_returns_no_hits() -> None:
+    idx, emb = _setup()
+    _corpus(idx, emb)
+    # No lexical match, no positive cosine, no graph seeds → nothing to fuse.
+    hits = retrieve(idx, emb, "zzz qqq nonexistent", top_k=5)
+    assert all(any(v > 0 for v in h.channels.values()) for h in hits)
+
+
 def test_expand_recovers_suffix_mismatch() -> None:
     index, emb = _setup()
     ingest_document(

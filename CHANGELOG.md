@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Retrieval no longer pads `top_k` with zero-evidence chunks — the
+  cosine channel now emits only positive similarities, matching the
+  bm25 (term hits only) and graph (seed neighborhood only) channel
+  contracts. Queries with no supporting evidence return no hits
+  instead of noise. Hybrid recall improved 0.90 → 0.95 on the
+  committed benchmark baseline.
+
 ## [0.2.0] — 2026-12-28
 
 ### Added

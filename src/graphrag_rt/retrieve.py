@@ -153,7 +153,9 @@ def _cosine(
         v = index.vector(cid)
         if v is None:
             continue
-        out[cid] = sum(a * b for a, b in zip(q, v, strict=True))
+        s = sum(a * b for a, b in zip(q, v, strict=True))
+        if s > 0.0:
+            out[cid] = s
     return out
 
 

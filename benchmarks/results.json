@@ -4,12 +4,12 @@
   "queries": 20,
   "top_k": 5,
   "hybrid": {
-    "recall_at_k": 0.9,
-    "mrr": 0.7074074074074074
+    "recall_at_k": 0.95,
+    "mrr": 0.6631578947368421
   },
   "vector_only": {
-    "recall_at_k": 0.55,
-    "mrr": 0.9318181818181818
+    "recall_at_k": 0.5,
+    "mrr": 1.0
   },
   "expansion": {
     "queries": 6,
@@ -17,7 +17,7 @@
     "unexpanded_recall_at_k": 0.16666666666666666
   },
   "latency_ms": {
-    "reindex_p95": 0.38454199966508895,
-    "query_p95": 6.920416999491863
+    "reindex_p95": 0.5312910070642829,
+    "query_p95": 6.908999988809228
   }
 }

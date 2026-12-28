@@ -14,3 +14,6 @@ dist/
 /.impeccable/
 .gstack/
 .claude/skills/gstack/
+# CLI runtime artifacts (state index + audit journal defaults)
+index.snapshot.json
+audit.jsonl
