@@ -11,7 +11,7 @@ Repo: `creova-gif/graphrag-rt` · License: MIT core + `ee/` enterprise boundary.
 | Architecture | PASS | `docs/adr/` (14 ADRs), `docs/PLAN.md`, `PROJECT_SPEC.md`; open-core boundary enforced in CI |
 | Backend / engine | PASS | 126 tests; ingest→index→retrieve→audit verified end-to-end from PyPI install |
 | Frontend / UX surface | PASS (N/A) | No UI; the CLI is the interface — verified end-to-end incl. `--json` for agent consumers |
-| Brand / design system | N/A | Library product; no visual surface. README is the brand surface |
+| Brand / design system | Applied | Paper kit landed in repo: lattice-mark SVGs (light/dark/mono), 1200×630 OG card, `docs/BRAND.md` laws; README header rebranded. GitHub social-preview upload is the one manual step left (web-only setting) |
 | Marketing | PARTIAL | README + PyPI page are the public surface; no standalone marketing site (library) |
 | Security | PASS | `docs/THREAT_MODEL.md`, `SECURITY.md`, tamper-evident journal, fail-closed ACLs, integrity-checked state |
 | Quality | PASS | ruff, mypy --strict, pytest 126, benchmark gate, open-core invariant — all in hosted CI |

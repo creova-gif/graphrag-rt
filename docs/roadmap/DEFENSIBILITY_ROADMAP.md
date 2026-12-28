@@ -1,4 +1,4 @@
-# GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine — Defensibility Roadmap (30d → 5yr)
+# graphrag-rt: Real-Time Incremental Graph-Vector RAG Engine — Defensibility Roadmap (30d → 5yr)
 
 **Repository:** `graphrag-rt`
 

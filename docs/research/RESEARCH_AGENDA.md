@@ -1,7 +1,7 @@
-# GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine — Research Agenda & IP Provenance
+# graphrag-rt: Real-Time Incremental Graph-Vector RAG Engine — Research Agenda & IP Provenance
 
 **Repository:** `graphrag-rt`  
-**Focus:** - **Full Spec:** [GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine](https://docs.google.com/document/d/1OOCnfgyVHsnyfaO1jS9IS-gl41SgoTa8jIXPS1B1mnk/edit?usp=drivesdk&ouid=110227624285917376281)
+**Focus:** - **Full Spec:** [graphrag-rt: Real-Time Incremental Graph-Vector RAG Engine](https://docs.google.com/document/d/1OOCnfgyVHsnyfaO1jS9IS-gl41SgoTa8jIXPS1B1mnk/edit?usp=drivesdk&ouid=110227624285917376281)
 
 ## 1. Core Research Questions
 1. **Deterministic Verification:** How do we guarantee verifiable, low-latency correctness and auditability where generic foundation models hallucinate or fail silently?

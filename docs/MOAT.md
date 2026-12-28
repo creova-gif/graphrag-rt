@@ -7,7 +7,7 @@ Sub-100ms Paragraph-Diff Incremental Indexing + Pre-Retrieval Document-Level ACL
 Batch GraphRAG pipelines are too slow and expensive for live operational data; plain vector DBs fail multi-hop relational queries and ACL inheritance.
 
 ## 3. Compounding Data & Liquidity Flywheel
-Deep enterprise connector/ACL synchronization locks GraphRAG-RT into the core knowledge-access plane.
+Deep enterprise connector/ACL synchronization locks graphrag-rt into the core knowledge-access plane.
 
 ## 4. Open-Core vs. Commercial Boundary
 - Open-Core (`Apache-2.0` core in `src/` for frictionless developer adoption; commercial governance, compliance dossiers, and multi-tenant clearing in `ee/`).

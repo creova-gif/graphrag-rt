@@ -48,7 +48,7 @@ draft — personalize before sending. Never claim traction we don't have.
 
 ## Draft 3 — Show HN skeleton
 
-> **Show HN: GraphRAG-RT – incremental graph-vector RAG with temporal
+> **Show HN: graphrag-rt – incremental graph-vector RAG with temporal
 > queries and a tamper-evident audit journal**
 >
 > Embeddable Python engine for corpora that change. Edits re-index

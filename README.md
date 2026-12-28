@@ -1,7 +1,22 @@
-# GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/creova-gif/graphrag-rt/main/docs/assets/brand/logo-mark-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/creova-gif/graphrag-rt/main/docs/assets/brand/logo-mark.svg">
+    <img alt="graphrag-rt — lattice mark" src="docs/assets/brand/logo-mark.svg" width="88">
+  </picture>
+</p>
 
-[![CI](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/graphrag-rt)](https://pypi.org/project/graphrag-rt/)
+<h1 align="center">graphrag-rt</h1>
+
+<p align="center">
+  <strong>Retrieval that keeps the edges intact.</strong><br>
+  Real-time incremental graph-vector RAG engine
+</p>
+
+<p align="center">
+  <a href="https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml"><img src="https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://pypi.org/project/graphrag-rt/"><img src="https://img.shields.io/pypi/v/graphrag-rt" alt="PyPI"></a>
+</p>
 
 An embeddable retrieval engine for corpora that change. Edits re-index
 only the paragraphs that changed, superseded facts stay queryable by

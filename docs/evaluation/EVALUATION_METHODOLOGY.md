@@ -1,4 +1,4 @@
-# GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine — Competitive Benchmarking & Evaluation Methodology
+# graphrag-rt: Real-Time Incremental Graph-Vector RAG Engine — Competitive Benchmarking & Evaluation Methodology
 
 **Repository:** `graphrag-rt`
 

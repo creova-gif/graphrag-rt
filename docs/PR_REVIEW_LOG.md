@@ -12,3 +12,8 @@ verification evidence in place of a GitHub PR + approval.
 | PR-31 | 6f8adc6 | drop zero-evidence retrieval hits | 126 tests, gate baseline regenerated, CLI smoke | merged |
 | PR-32 | fcb5a18 | moats M2 → M3 | hosted CI green (run 52296293051) | merged |
 | PR-33 | e83adc3 | README badges + numbers | docs-only | merged |
+| PR-34 | fb189ad | publish readiness — tracker, issue templates | docs-only | merged |
+| PR-35 | 8ebd0fe | 0.2.1 release cut | trusted publishing verified live on PyPI | merged |
+| PR-36 | 96a86e7 | tracker — 0.2.1 install-verified | `pip install` + CLI smoke from PyPI | merged |
+| PR-37 | 17ce655 | design partner program — M4 pipeline | Discussions seeded, outreach drafts | merged |
+| PR-38 | 494283a | brand kit applied — logo assets, OG card, BRAND.md, naming law | docs-only | merged |

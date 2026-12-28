@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" role="img" aria-label="graphrag-rt">
+  <title>graphrag-rt lattice mark — dark surfaces</title>
+  <rect x="0" y="0" width="40" height="40" rx="8" fill="#EEF4EA"/>
+  <rect x="48" y="0" width="40" height="40" rx="8" fill="#3E7C4F"/>
+  <rect x="0" y="48" width="40" height="40" rx="8" fill="#3A424D"/>
+  <rect x="48" y="48" width="40" height="40" rx="8" fill="#EEF4EA"/>
+</svg>
