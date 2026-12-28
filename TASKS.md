@@ -43,3 +43,5 @@
   compact; record temporal semantics in ADR-0003
 - [x] Make CLI state writes atomic (tmp + fsync + rename) so crashes can
   never leave torn snapshots or journals
+- [x] Cut the 0.2.0 release metadata and gate release artifact builds in CI
+      (evidence: pyproject.toml, src/graphrag_rt/__init__.py, CHANGELOG.md, .github/workflows/ci.yml; `uv build` produces sdist + wheel)

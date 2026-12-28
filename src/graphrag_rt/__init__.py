@@ -20,7 +20,7 @@ from graphrag_rt.ingest import IngestReport, ingest_document
 from graphrag_rt.models import Chunk, Edge, EdgeKind
 from graphrag_rt.retrieve import ALL_CHANNELS, ScoredChunk, retrieve
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ALL_CHANNELS",

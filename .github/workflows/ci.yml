@@ -13,3 +13,5 @@ jobs:
         run: PYTHONPATH=src python -m benchmarks.gate
       - name: Open-core invariant (core passes without ee/)
         run: mv ee /tmp/ee-check && pytest tests; code=$?; mv /tmp/ee-check ee; exit $code
+      - name: Build release artifacts
+        run: python -m pip install build && python -m build --sdist --wheel
