@@ -9,24 +9,24 @@
       "mrr": 1.0
     },
     "cosine_only": {
-      "recall_at_k": 0.55,
-      "mrr": 0.9318181818181818
+      "recall_at_k": 0.5,
+      "mrr": 1.0
     },
     "graph_only": {
       "recall_at_k": 0.0,
       "mrr": 0.0
     },
     "bm25_cosine": {
-      "recall_at_k": 0.55,
-      "mrr": 0.9318181818181818
+      "recall_at_k": 0.5,
+      "mrr": 1.0
     },
     "bm25_graph": {
       "recall_at_k": 1.0,
       "mrr": 0.6533333333333333
     },
     "full": {
-      "recall_at_k": 0.9,
-      "mrr": 0.7074074074074074
+      "recall_at_k": 0.95,
+      "mrr": 0.6631578947368421
     }
   }
 }

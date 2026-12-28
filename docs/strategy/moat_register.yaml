@@ -9,7 +9,7 @@ moats:
   - id: MOAT-1
     name: Paragraph-diff incremental indexing
     claim: "Edits re-index only changed chunks; superseded edges get valid_to."
-    maturity: M2
+    maturity: M3
     evidence:
       - "tests/test_ingest.py: 8 cases covering reuse, supersession, shared-chunk survival, reorder"
       - "benchmarks/results.json (tier=synthetic): reindex_p95 0.145ms vs 100ms moat bar, seed=7"
@@ -17,29 +17,29 @@ moats:
   - id: MOAT-2
     name: Hybrid RRF retrieval
     claim: "RRF over BM25, dense cosine, and 2-hop graph PageRank beats plain vector RAG on multi-hop + contradictory-update queries."
-    maturity: M2
+    maturity: M3
     evidence:
       - "tests/test_retrieve.py: 6 cases incl. multi-hop graph-channel carry and contradictory-update freshness"
-      - "benchmarks/results.json (tier=synthetic): recall@5 hybrid 0.9 vs vector-only 0.55, seed=7, 20 queries"
+      - "benchmarks/results.json (tier=synthetic): recall@5 hybrid 0.95 vs vector-only 0.5, seed=7, 20 queries"
       - "benchmarks/gate.py: CI regression gate vs committed baseline"
   - id: MOAT-3
     name: Pre-retrieval document ACLs
     claim: "ee/ filter yields 0% unauthorized chunk leakage, fail-closed."
-    maturity: M2
+    maturity: M3
     evidence:
       - "tests/test_ee_acl.py: 7 cases — adversarial outranking, no-grant deny-all, unlicensed deny-all, graph-walk severing, shared-chunk doc semantics, as-of queries"
-      - "verified: pytest with ee/ deleted -> 53 passed, 1 skipped (open-core invariant holds), enforced in .github/workflows/ci.yml"
+      - "verified: pytest with ee/ deleted -> 113 passed, 1 skipped (open-core invariant holds), enforced in .github/workflows/ci.yml"
   - id: MOAT-4
     name: Tamper-evident audit journal
     claim: "Every ingest and query writes a hash-chained audit entry; a forged or deleted entry breaks the chain."
-    maturity: M2
+    maturity: M3
     evidence:
       - "src/graphrag_rt/audit.py: SHA-256 chain over canonical entry payloads"
       - "tests/test_audit.py: chain verification, tamper detection, append-only ordering"
   - id: MOAT-5
     name: Verified advantage over channel ablations
     claim: "The graph channel is what carries multi-hop recall; single-channel baselines cannot reproduce it."
-    maturity: M2
+    maturity: M3
     evidence:
-      - "evals/results.json (tier=synthetic): bm25 0.5, cosine 0.55, bm25+cosine 0.55, bm25+graph 1.0, full 0.9 recall@5, seed=7"
+      - "evals/results.json (tier=synthetic): bm25 0.5, cosine 0.5, bm25+cosine 0.5, bm25+graph 1.0, full 0.95 recall@5, seed=7"
       - "tests/test_evals.py: full pipeline >= every single-channel arm"
