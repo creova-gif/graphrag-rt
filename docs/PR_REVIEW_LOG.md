@@ -16,4 +16,4 @@ verification evidence in place of a GitHub PR + approval.
 | PR-35 | 8ebd0fe | 0.2.1 release cut | trusted publishing verified live on PyPI | merged |
 | PR-36 | 96a86e7 | tracker — 0.2.1 install-verified | `pip install` + CLI smoke from PyPI | merged |
 | PR-37 | 17ce655 | design partner program — M4 pipeline | Discussions seeded, outreach drafts | merged |
-| PR-38 | 494283a | brand kit applied — logo assets, OG card, BRAND.md, naming law | docs-only | merged |
+| PR-38 | 839f393 | brand kit applied — logo assets, OG card, BRAND.md, naming law | docs-only | merged |
