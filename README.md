@@ -111,6 +111,13 @@ claim would require.
 - `docs/adr/0001-domain-model.md` — core domain decisions
 - `experiments/` — hypotheses, baselines, negative findings
 
+## Design partners
+
+Taking 2–3 pilots for the M4 moat gate — validation on real,
+self-editing corpora. See `docs/DESIGN_PARTNERS.md` or the
+[Discussions](https://github.com/creova-gif/graphrag-rt/discussions)
+board.
+
 ## License
 
 Open-core: Apache-2.0 for everything outside `ee/`; `ee/` carries its

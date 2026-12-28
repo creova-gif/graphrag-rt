@@ -20,7 +20,7 @@ Repo: `creova-gif/graphrag-rt` · License: MIT core + `ee/` enterprise boundary.
 | Repository | PASS | README, CONTRIBUTING, SECURITY, CHANGELOG, LICENSE, PR template, CI + release workflows |
 | GitHub | PASS | Repo live; all work PR-numbered commits on main; see `docs/PR_REVIEW_LOG.md` |
 | Deployment | PASS | `graphrag-rt 0.2.0` + `0.2.1` live on PyPI via trusted publishing; both install-verified from clean env |
-| Early traction | PARTIAL | Demo workflow = CLI quickstart (verified); no feedback channel yet beyond GitHub issues |
+| Early traction | IN PROGRESS | Demo workflow = CLI quickstart (verified); pilot program defined (`docs/DESIGN_PARTNERS.md`), Discussions enabled + seeded, outreach drafts in `docs/outreach/` |
 
 ## Moats (docs/strategy/moat_register.yaml)
 
@@ -43,12 +43,13 @@ tamper-evident audit journal, channel-ablation advantage.
 
 ## Outstanding items / external blockers
 
-- **M4 moat validation** — requires design-partner usage evidence,
-  not engineering. Collect via GitHub Discussions/issues when users arrive.
+- **M4 moat validation** — pipeline opened: `docs/DESIGN_PARTNERS.md`
+  defines the pilot + evidence bar; Discussion #1 seeded; outreach
+  drafts ready. Needs actual partner replies (external).
 - **Standalone marketing site** — not planned; README + PyPI is the
   surface for a library product. Revisit if packaging for non-Python users.
-- **Feedback channel** — GitHub issues are the channel; consider
-  Discussions for pilot adopters.
+- **Feedback channel** — GitHub Discussions enabled for pilots;
+  issues for bugs.
 - **Issue templates** — present (bug + feature).
 
 ## Verification commands
