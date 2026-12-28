@@ -22,7 +22,7 @@ Deep enterprise connector/ACL synchronization locks GraphRAG-RT into the core kn
 
 | Moat Category | Role | Current Gate | Defensibility Hypothesis & Evidence Required to Advance |
 | :--- | :--- | :--- | :--- |
-| **1. Process Power** | Primary | `M1` | Deterministic domain workflows, exception recovery, and cryptographic auditability that generic AI wrappers cannot replicate cleanly. Advance to `M3` via reproducible workflow benchmarks in `benchmarks/`. |
+| **1. Process Power** | Primary | `M2` | Deterministic domain workflows, exception recovery, and cryptographic auditability verified by the committed benchmark/eval harness. Advance to `M3` when the CI benchmark gate has run on a hosted repository. |
 | **2. Proprietary Resources** | Primary | `M1` | Domain-specific evaluation datasets, statutory/protocol rule graphs, and verified operational schemas. Advance to `M3` via versioned datasets and IP provenance register. |
 | **3. Switching Costs** | Primary | `M1` | Earned through accumulated operational history, audit trails, and workflow integrations—with full data export/portability (never artificial lock-in). |
 | **4. Counter-Positioning** | Secondary | `M1` | Open-core / local-first / sovereign / usage-metered economics that legacy enterprise incumbents cannot copy without cannibalizing seat-based or consulting margins. |
