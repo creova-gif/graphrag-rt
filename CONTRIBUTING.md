@@ -56,6 +56,6 @@ the structure of `0001-domain-model.md`.
 4. Commit the release metadata and tag it `vX.Y.Z`.
 5. Pushing a `v*` tag runs `.github/workflows/release.yml`: it builds
    the artifacts and publishes through PyPI Trusted Publishing from the
-   `pypi` GitHub environment. External setup still required before the
-   first publish: a GitHub remote, a PyPI project/trusted publisher for
-   this workflow, and the protected `pypi` environment.
+   `pypi` GitHub environment. The trusted publisher is configured
+   for repo `creova-gif/graphrag-rt`, workflow `release.yml`,
+   environment `pypi`; `v0.2.0` is live on PyPI.

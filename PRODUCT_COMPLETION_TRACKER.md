@@ -1,0 +1,59 @@
+# Product Completion Tracker — graphrag-rt
+
+Product: real-time incremental graph-vector RAG engine (Python library + CLI).
+Repo: `creova-gif/graphrag-rt` · License: MIT core + `ee/` enterprise boundary.
+
+## Release gates
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Product functionality | PASS | Full CLI surface verified: sync/add/query/diff/forget/compact/history/docs/stats/audit-verify/verify |
+| Architecture | PASS | `docs/adr/` (14 ADRs), `docs/PLAN.md`, `PROJECT_SPEC.md`; open-core boundary enforced in CI |
+| Backend / engine | PASS | 126 tests; ingest→index→retrieve→audit verified end-to-end from PyPI install |
+| Frontend / UX surface | PASS (N/A) | No UI; the CLI is the interface — verified end-to-end incl. `--json` for agent consumers |
+| Brand / design system | N/A | Library product; no visual surface. README is the brand surface |
+| Marketing | PARTIAL | README + PyPI page are the public surface; no standalone marketing site (library) |
+| Security | PASS | `docs/THREAT_MODEL.md`, `SECURITY.md`, tamper-evident journal, fail-closed ACLs, integrity-checked state |
+| Quality | PASS | ruff, mypy --strict, pytest 126, benchmark gate, open-core invariant — all in hosted CI |
+| Performance | PASS | `benchmarks/gate.py` — reindex p95 <100ms moat bar, ~0.5ms actual |
+| Accessibility | N/A | CLI product |
+| Repository | PASS | README, CONTRIBUTING, SECURITY, CHANGELOG, LICENSE, PR template, CI + release workflows |
+| GitHub | PASS | Repo live; all work PR-numbered commits on main; see `docs/PR_REVIEW_LOG.md` |
+| Deployment | PASS | `graphrag-rt 0.2.0` live on PyPI via trusted publishing; install verified from clean env |
+| Early traction | PARTIAL | Demo workflow = CLI quickstart (verified); no feedback channel yet beyond GitHub issues |
+
+## Moats (docs/strategy/moat_register.yaml)
+
+All five registered moats at **M3** (verified in hosted CI):
+incremental indexing, hybrid RRF retrieval, pre-retrieval ACLs,
+tamper-evident audit journal, channel-ablation advantage.
+
+## Completed since 0.2.0
+
+- PR-31: retrieval no longer pads top_k with zero-evidence chunks;
+  hybrid recall 0.90 → 0.95.
+- PR-32: moat register advanced M2 → M3 on hosted-CI evidence.
+- PR-33: README CI/PyPI badges, corrected benchmark numbers.
+- PyPI trusted publishing configured; `v0.2.0` published and
+  install-verified.
+
+## Outstanding items / external blockers
+
+- **M4 moat validation** — requires design-partner usage evidence,
+  not engineering. Collect via GitHub Discussions/issues when users arrive.
+- **Standalone marketing site** — not planned; README + PyPI is the
+  surface for a library product. Revisit if packaging for non-Python users.
+- **Feedback channel** — GitHub issues are the channel; consider
+  Discussions for pilot adopters.
+- **Issue templates** — present (bug + feature).
+
+## Verification commands
+
+```bash
+ruff check src tests benchmarks ee
+mypy src benchmarks ee
+pytest -q                          # 126 passed
+PYTHONPATH=src python -m benchmarks.gate
+mv ee /tmp/x && pytest tests; mv /tmp/x ee   # open-core invariant
+python -m build --sdist --wheel
+```

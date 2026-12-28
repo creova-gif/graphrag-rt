@@ -1,6 +1,7 @@
 # GraphRAG-RT: Real-Time Incremental Graph-Vector RAG Engine
 
 [![CI](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/graphrag-rt/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/graphrag-rt)](https://pypi.org/project/graphrag-rt/)
 
 An embeddable retrieval engine for corpora that change. Edits re-index
 only the paragraphs that changed, superseded facts stay queryable by
@@ -30,6 +31,10 @@ afterthought.
   suite passes with `ee/` deleted — enforced in CI.
 
 ## Quickstart
+
+```bash
+pip install graphrag-rt
+```
 
 ```python
 from graphrag_rt import (
@@ -68,7 +73,7 @@ State lives in two integrity-checked files — an index snapshot and a
 hash-chained audit journal:
 
 ```bash
-pip install -e .
+pip install graphrag-rt   # dev: pip install -e .
 
 graphrag-rt --index idx.json --journal audit.jsonl sync ./docs
 graphrag-rt --index idx.json --journal audit.jsonl sync corpus.zip   # archives work too
