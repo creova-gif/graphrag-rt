@@ -18,7 +18,7 @@ library: `import graphrag_rt`, `ee.acl` for the governance layer.
 
 | Setting | Where | Notes |
 |---|---|---|
-| `--index` / `--journal` | CLI args | paths to state files; cwd-relative defaults |
+| `--index` / `--journal` | CLI args | paths to state files; override `GRAPHRAG_INDEX` / `GRAPHRAG_JOURNAL` env vars, which override cwd-relative defaults |
 | `SORVEX_LICENSE_KEY` | env | gates `ee/`; unset = OSS core only (deny-all ACL) |
 | `AclStore` grants/roles | integrator code | serialize via `to_dict()`/`from_dict()`; store beside the index |
 
