@@ -13,7 +13,8 @@ Repo: `creova-gif/graphrag-rt` · License: MIT core + `ee/` enterprise boundary.
 | Frontend / UX surface | PASS (N/A) | No UI; the CLI is the interface — verified end-to-end incl. `--json` for agent consumers |
 | Brand / design system | Applied | Paper kit landed in repo: lattice-mark SVGs (light/dark/mono), 1200×630 OG card, `docs/BRAND.md` laws; README header rebranded. GitHub social-preview upload is the one manual step left (web-only setting) |
 | Marketing | PARTIAL | README + PyPI page are the public surface; no standalone marketing site (library) |
-| Security | PASS | `docs/THREAT_MODEL.md`, `SECURITY.md`, tamper-evident journal, fail-closed ACLs (all mutations audited, offboarding via `remove_principal`), integrity-checked state |
+| Security | PASS | `docs/THREAT_MODEL.md`, `SECURITY.md`, tamper-evident journal, fail-closed ACLs (all mutations audited, offboarding via `remove_principal`, ACL persistence), integrity-checked state |
+| ISO 27001 readiness | In progress | `docs/compliance/` suite (gap analysis, SoA — 93 controls scored against artifacts, scope, risk register, draft policies, evidence index) + `docs/OPERATIONS.md`/`docs/DEPLOYMENT.md`. External gaps honest: no internal audit, mgmt review, signed policies, or operating-record history yet |
 | Quality | PASS | ruff, mypy --strict, pytest 126, benchmark gate, open-core invariant — all in hosted CI |
 | Performance | PASS | `benchmarks/gate.py` — reindex p95 <100ms moat bar, ~0.5ms actual |
 | Accessibility | N/A | CLI product |
