@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-12-29
+
+### Changed
+
+- `requires-python` floor lowered `>=3.12` → `>=3.11` (only 3.11+
+  feature in the codebase is `StrEnum`). Full suite + benchmark gate
+  verified on 3.11; CI now matrices 3.11 and 3.12.
+
+
 ## [0.2.2] — 2026-12-29
 
 ### Added
