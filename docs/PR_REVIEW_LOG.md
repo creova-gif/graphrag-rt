@@ -18,3 +18,4 @@ verification evidence in place of a GitHub PR + approval.
 | PR-37 | 17ce655 | design partner program — M4 pipeline | Discussions seeded, outreach drafts | merged |
 | PR-38 | 839f393 | brand kit applied — logo assets, OG card, BRAND.md, naming law | docs-only | merged |
 | PR-39 | f68c7fb | ISO 27001 readiness — compliance suite, ACL audit events + offboarding + persistence, OPERATIONS/DEPLOYMENT runbooks, Dependabot | ruff, mypy, 132 tests, benchmark gate, ee-less invariant; hosted CI green | merged |
+| PR-40 | 9378ba7 | branded CLI welcome (lattice mark, TTY color, --json banner), 0.2.2 release cut | 134 tests, gate ok, hosted CI green | merged |
