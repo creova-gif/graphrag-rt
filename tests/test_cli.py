@@ -310,3 +310,28 @@ def test_bare_invocation_json(capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["name"] == "graphrag-rt"
     assert "version" in out
+
+
+def test_state_paths_from_env(tmp_path, monkeypatch):
+    idx = tmp_path / "env-index.json"
+    journal = tmp_path / "env-audit.jsonl"
+    monkeypatch.setenv("GRAPHRAG_INDEX", str(idx))
+    monkeypatch.setenv("GRAPHRAG_JOURNAL", str(journal))
+    doc = tmp_path / "d.txt"
+    doc.write_text("env-path coverage doc")
+    assert main(["add", "d1", str(doc), "--at", "1.0"]) == 0
+    assert idx.exists() and journal.exists()
+
+
+def test_cli_arg_overrides_env(tmp_path, monkeypatch):
+    env_idx = tmp_path / "env-index.json"
+    monkeypatch.setenv("GRAPHRAG_INDEX", str(env_idx))
+    monkeypatch.setenv("GRAPHRAG_JOURNAL", str(tmp_path / "env-audit.jsonl"))
+    arg_idx = tmp_path / "arg-index.json"
+    arg_jrn = tmp_path / "arg-audit.jsonl"
+    doc = tmp_path / "d.txt"
+    doc.write_text("arg override doc")
+    argv = ["--index", str(arg_idx), "--journal", str(arg_jrn)]
+    assert main([*argv, "add", "d1", str(doc), "--at", "1.0"]) == 0
+    assert arg_idx.exists() and arg_jrn.exists()
+    assert not env_idx.exists()

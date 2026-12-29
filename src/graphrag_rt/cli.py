@@ -404,10 +404,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="graphrag-rt", description=__doc__.splitlines()[0]
     )
-    parser.add_argument("--index", type=Path, default=Path("index.snapshot.json"),
-                        help="index snapshot path (default: index.snapshot.json)")
-    parser.add_argument("--journal", type=Path, default=Path("audit.jsonl"),
-                        help="audit journal path (default: audit.jsonl)")
+    parser.add_argument("--index", type=Path,
+                        default=Path(os.environ.get("GRAPHRAG_INDEX", "index.snapshot.json")),
+                        help="index snapshot path (default: GRAPHRAG_INDEX or index.snapshot.json)")
+    parser.add_argument("--journal", type=Path,
+                        default=Path(os.environ.get("GRAPHRAG_JOURNAL", "audit.jsonl")),
+                        help="audit journal path (default: GRAPHRAG_JOURNAL or audit.jsonl)")
     parser.add_argument("--json", action="store_true",
                         help="emit machine-readable JSON instead of text")
     sub = parser.add_subparsers(dest="command")
