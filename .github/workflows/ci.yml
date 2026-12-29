@@ -3,11 +3,14 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - run: pip install pytest ruff mypy pydantic && ruff check src tests benchmarks ee && mypy src benchmarks ee && pytest
       - name: Benchmark regression gate
         run: PYTHONPATH=src python -m benchmarks.gate
