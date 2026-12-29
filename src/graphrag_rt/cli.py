@@ -32,6 +32,7 @@ import time
 from dataclasses import asdict
 from pathlib import Path
 
+from graphrag_rt import __version__
 from graphrag_rt.audit import AuditJournal
 from graphrag_rt.connectors import (
     ArchiveSource,
@@ -370,6 +371,35 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _banner(as_json: bool = False) -> str:
+    """Welcome screen for bare ``graphrag-rt`` — brand law: name stays
+    lowercase, verdigris accent lives in the top-right cell only."""
+    if as_json:
+        return json.dumps({"name": "graphrag-rt", "version": __version__,
+                           "help": "graphrag-rt --help"})
+    color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+    ink = "\033[1m" if color else ""
+    ver = "\033[38;5;71m" if color else ""
+    lite = "\033[38;5;255m" if color else ""
+    dim = "\033[2m" if color else ""
+    rst = "\033[0m" if color else ""
+    bl_cell = f"{lite}██{rst}" if color else "\u2591\u2591"
+    return (
+        f" {ink}██{rst} {ver}██{rst}   {ink}graphrag-rt{rst} {__version__}\n"
+        f" {bl_cell} {ink}██{rst}   {dim}retrieval that keeps the edges intact{rst}\n"
+        "\n"
+        "  sync DIR              converge a directory into the index\n"
+        "  add DOC FILE          ingest one document\n"
+        '  query TEXT            hybrid retrieve (--explain, --top-k, --at)\n'
+        "  docs · stats          inspect the index and journal\n"
+        "  diff · history        what changed; one chunk's timeline\n"
+        "  forget · compact      erasure path: tombstone, then destroy\n"
+        "  verify · audit-verify integrity-check both state files\n"
+        "\n"
+        f"  {dim}graphrag-rt --help    full command reference{rst}\n"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="graphrag-rt", description=__doc__.splitlines()[0]
@@ -380,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="audit journal path (default: audit.jsonl)")
     parser.add_argument("--json", action="store_true",
                         help="emit machine-readable JSON instead of text")
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("add", help="ingest a single document file")
     p.add_argument("doc_id")
@@ -432,6 +462,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("verify", help="verify the snapshot checksum").set_defaults(func=_cmd_verify)
 
     args = parser.parse_args(argv)
+    if args.command is None:
+        print(_banner(as_json=args.json), end="")
+        return 0
     return int(args.func(args))
 
 
