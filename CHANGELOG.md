@@ -5,6 +5,28 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.2] — 2026-12-29
+
+### Added
+
+- Bare `graphrag-rt` now prints a branded welcome (lattice mark,
+  tagline, command guide) and exits 0 instead of a usage error; ANSI
+  color only on TTY, `NO_COLOR` respected, `--json` emits a
+  machine-readable banner.
+- `ee/acl.py`: every `AclStore` mutation (`grant`, `revoke`, `assign`,
+  `unassign`, `grant_role`, `revoke_role`) emits an `acl.*` event into
+  the tamper-evident journal — privileged operations are now audited.
+- `AclStore.remove_principal`: wholesale principal offboarding (grants
+  + role memberships) with an `acl.offboard` event.
+- `AclStore.to_dict`/`from_dict`: ACL persistence across restarts.
+- `docs/compliance/` ISO 27001 readiness suite, `docs/OPERATIONS.md`,
+  `docs/DEPLOYMENT.md`, Dependabot for pip + GitHub Actions.
+
+### Fixed
+
+- `docs/THREAT_MODEL.md` test-path reference corrected.
+
+
 ## [0.2.1] — 2026-12-28
 
 ### Fixed

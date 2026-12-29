@@ -292,3 +292,21 @@ def test_state_saves_are_atomic_and_leave_no_tmp(
     assert _run(state, journal, "verify") == 0
     assert "checksum OK" in capsys.readouterr().out
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_bare_invocation_prints_brand_banner(capsys):
+    from graphrag_rt.cli import main as bare_main
+    assert bare_main([]) == 0
+    out = capsys.readouterr().out
+    assert "graphrag-rt" in out
+    assert "retrieval that keeps the edges intact" in out
+    assert "\u2591\u2591" in out  # lattice mark, plain-text fallback
+    assert "\033[" not in out  # no ANSI when not a TTY
+
+
+def test_bare_invocation_json(capsys):
+    from graphrag_rt.cli import main as bare_main
+    assert bare_main(["--json"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["name"] == "graphrag-rt"
+    assert "version" in out

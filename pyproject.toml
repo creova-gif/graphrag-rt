@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "graphrag-rt"
-version = "0.2.1"
+version = "0.2.2"
 description = "Real-time incremental graph-vector RAG engine: paragraph-diff re-indexing, temporal versioning, hybrid BM25/cosine/PageRank retrieval, tamper-evident audit."
 readme = "README.md"
 license = "Apache-2.0"

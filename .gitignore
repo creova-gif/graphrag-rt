@@ -17,3 +17,4 @@ dist/
 # CLI runtime artifacts (state index + audit journal defaults)
 index.snapshot.json
 audit.jsonl
+uv.lock
