@@ -9,22 +9,32 @@ chunks never reach BM25, vector, or graph ranking.
 """
 from __future__ import annotations
 
+import time
 from collections.abc import Iterable, Mapping
 
 from ee.license_check import has_enterprise_license
+from graphrag_rt.audit import AuditJournal
 from graphrag_rt.index import Index
 from graphrag_rt.models import Chunk, Edge
 
 
 class AclStore:
     """Document-level grants with role indirection: principal -> doc_ids
-    directly, and principal -> roles -> doc_ids via RBAC."""
+    directly, and principal -> roles -> doc_ids via RBAC.
+
+    Every mutator records an ``acl.*`` event when ``journal`` is set —
+    changing who can read a document is the most privileged operation in
+    the product, and it must leave a trail. ``at`` defaults to wall time;
+    pass it explicitly for deterministic chains.
+    """
 
     def __init__(
         self,
         grants: Mapping[str, Iterable[str]] | None = None,
         roles: Mapping[str, Iterable[str]] | None = None,
         role_grants: Mapping[str, Iterable[str]] | None = None,
+        *,
+        journal: AuditJournal | None = None,
     ) -> None:
         self._grants: dict[str, set[str]] = {
             p: set(docs) for p, docs in (grants or {}).items()
@@ -35,24 +45,106 @@ class AclStore:
         self._role_grants: dict[str, set[str]] = {
             r: set(docs) for r, docs in (role_grants or {}).items()
         }
+        self._journal = journal
 
-    def grant(self, principal: str, doc_id: str) -> None:
+    def _record(
+        self, kind: str, detail: Mapping[str, str], at: float | None
+    ) -> None:
+        if self._journal is not None:
+            self._journal.record(
+                kind, time.time() if at is None else at, detail
+            )
+
+    def grant(
+        self, principal: str, doc_id: str, *, at: float | None = None
+    ) -> None:
         self._grants.setdefault(principal, set()).add(doc_id)
+        self._record("acl.grant", {"principal": principal, "doc_id": doc_id}, at)
 
-    def revoke(self, principal: str, doc_id: str) -> None:
+    def revoke(
+        self, principal: str, doc_id: str, *, at: float | None = None
+    ) -> None:
         self._grants.get(principal, set()).discard(doc_id)
+        self._record(
+            "acl.revoke", {"principal": principal, "doc_id": doc_id}, at
+        )
 
-    def assign(self, principal: str, role: str) -> None:
+    def assign(
+        self, principal: str, role: str, *, at: float | None = None
+    ) -> None:
         self._roles.setdefault(principal, set()).add(role)
+        self._record(
+            "acl.assign", {"principal": principal, "role": role}, at
+        )
 
-    def unassign(self, principal: str, role: str) -> None:
+    def unassign(
+        self, principal: str, role: str, *, at: float | None = None
+    ) -> None:
         self._roles.get(principal, set()).discard(role)
+        self._record(
+            "acl.unassign", {"principal": principal, "role": role}, at
+        )
 
-    def grant_role(self, role: str, doc_id: str) -> None:
+    def grant_role(
+        self, role: str, doc_id: str, *, at: float | None = None
+    ) -> None:
         self._role_grants.setdefault(role, set()).add(doc_id)
+        self._record("acl.grant_role", {"role": role, "doc_id": doc_id}, at)
 
-    def revoke_role(self, role: str, doc_id: str) -> None:
+    def revoke_role(
+        self, role: str, doc_id: str, *, at: float | None = None
+    ) -> None:
         self._role_grants.get(role, set()).discard(doc_id)
+        self._record(
+            "acl.revoke_role", {"role": role, "doc_id": doc_id}, at
+        )
+
+    def remove_principal(
+        self, principal: str, *, at: float | None = None
+    ) -> int:
+        """Offboard a principal: strip every direct grant and role
+        membership. Returns the number of entries removed (0 = unknown
+        principal — nothing recorded, nothing happened)."""
+        removed = len(self._grants.pop(principal, ()))
+        removed += len(self._roles.pop(principal, ()))
+        if removed:
+            self._record(
+                "acl.offboard",
+                {"principal": principal, "entries_removed": str(removed)},
+                at,
+            )
+        return removed
+
+    # ---- persistence (operator-side; grants survive restarts) ----
+
+    def to_dict(self) -> dict[str, dict[str, list[str]]]:
+        """Serialize grants, roles, and role grants deterministically."""
+        return {
+            "grants": {
+                p: sorted(d) for p, d in sorted(self._grants.items())
+            },
+            "roles": {
+                p: sorted(r) for p, r in sorted(self._roles.items())
+            },
+            "role_grants": {
+                r: sorted(d) for r, d in sorted(self._role_grants.items())
+            },
+        }
+
+    @classmethod
+    def from_dict(
+        cls,
+        payload: Mapping[str, Mapping[str, Iterable[str]]],
+        *,
+        journal: AuditJournal | None = None,
+    ) -> AclStore:
+        """Rebuild a store from ``to_dict`` output."""
+        return cls(
+            grants=payload.get("grants"),
+            roles=payload.get("roles"),
+            role_grants=payload.get("role_grants"),
+            journal=journal,
+        )
 
     def allowed_docs(self, principal: str) -> frozenset[str]:
         if not has_enterprise_license():

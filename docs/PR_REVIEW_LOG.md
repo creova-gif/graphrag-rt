@@ -17,3 +17,4 @@ verification evidence in place of a GitHub PR + approval.
 | PR-36 | 96a86e7 | tracker — 0.2.1 install-verified | `pip install` + CLI smoke from PyPI | merged |
 | PR-37 | 17ce655 | design partner program — M4 pipeline | Discussions seeded, outreach drafts | merged |
 | PR-38 | 839f393 | brand kit applied — logo assets, OG card, BRAND.md, naming law | docs-only | merged |
+| PR-39 | pending | ISO 27001 readiness — compliance suite, ACL audit events + offboarding + persistence, OPERATIONS/DEPLOYMENT runbooks, Dependabot | local gates green (ruff, mypy, 132 tests, benchmark gate, ee-less invariant); SoA verified 93 rows | pending |

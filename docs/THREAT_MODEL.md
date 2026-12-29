@@ -44,7 +44,7 @@
 
 ## Invariants
 
-- 0% unauthorized chunk leakage, verified by `ee/tests/test_acl.py` including
+- 0% unauthorized chunk leakage, verified by `tests/test_ee_acl.py` including
   an adversarial case where a restricted chunk outranks all allowed chunks on
   every scoring channel.
 - Core test suite passes with `ee/` deleted (`AGENTS.md` invariant 1).

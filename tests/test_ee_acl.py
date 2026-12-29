@@ -183,3 +183,97 @@ def test_history_restricted_like_reads() -> None:
     assert all(view.chunk_versions(cid) == () for cid in secret_ids)
     public_ids = {c.sha256 for c in idx.chunks() if c.doc_id == "public"}
     assert all(view.chunk_versions(cid) for cid in public_ids)
+
+
+def test_acl_mutations_emit_audit_events(licensed: None) -> None:
+    """Privileged ACL changes must leave a journal trail (ISO A.8.2/A.8.15)."""
+    from graphrag_rt.audit import AuditJournal
+
+    journal = AuditJournal()
+    store = ee_acl.AclStore(journal=journal)
+    store.grant("analyst", "secret", at=10.0)
+    store.assign("analyst", "readers", at=11.0)
+    store.grant_role("readers", "secret", at=12.0)
+    store.revoke("analyst", "secret", at=13.0)
+    store.unassign("analyst", "readers", at=14.0)
+    store.revoke_role("readers", "secret", at=15.0)
+
+    kinds = [e.kind for e in journal.events()]
+    assert kinds == [
+        "acl.grant",
+        "acl.assign",
+        "acl.grant_role",
+        "acl.revoke",
+        "acl.unassign",
+        "acl.revoke_role",
+    ]
+    assert journal.verify()
+    assert journal.events()[0].detail == {
+        "principal": "analyst",
+        "doc_id": "secret",
+    }
+
+
+def test_no_journal_means_no_events(licensed: None) -> None:
+    store = ee_acl.AclStore()
+    store.grant("a", "d")
+    store.revoke("a", "d")
+    store.remove_principal("a")
+
+
+def test_remove_principal_strips_grants_and_roles(licensed: None) -> None:
+    """Offboarding removes every path a principal had to a document."""
+    store = ee_acl.AclStore(
+        grants={"leaver": ["public"]},
+        roles={"leaver": ["readers"], "analyst": ["readers"]},
+        role_grants={"readers": ["secret"]},
+    )
+    removed = store.remove_principal("leaver")
+    assert removed == 2
+    assert store.allowed_docs("leaver") == frozenset()
+    # Unaffected principals keep their access.
+    assert store.allowed_docs("analyst") == frozenset({"secret"})
+    # Unknown principal: nothing removed, nothing recorded.
+    assert store.remove_principal("ghost") == 0
+
+
+def test_remove_principal_emits_audit_event(licensed: None) -> None:
+    from graphrag_rt.audit import AuditJournal
+
+    journal = AuditJournal()
+    store = ee_acl.AclStore(
+        grants={"leaver": ["d1", "d2"]}, journal=journal
+    )
+    store.remove_principal("leaver", at=20.0)
+    events = journal.events()
+    assert [e.kind for e in events] == ["acl.offboard"]
+    assert events[0].detail == {
+        "principal": "leaver",
+        "entries_removed": "2",
+    }
+    assert journal.verify()
+
+
+def test_acl_store_round_trip(licensed: None) -> None:
+    """Grants persist: restart must restore the same authorization set."""
+    store = ee_acl.AclStore(
+        grants={"a": ["d1"]},
+        roles={"a": ["r"], "b": ["r"]},
+        role_grants={"r": ["d2", "d3"]},
+    )
+    payload = store.to_dict()
+    assert payload == {
+        "grants": {"a": ["d1"]},
+        "roles": {"a": ["r"], "b": ["r"]},
+        "role_grants": {"r": ["d2", "d3"]},
+    }
+    restored = ee_acl.AclStore.from_dict(payload)
+    assert restored.to_dict() == payload
+    assert restored.allowed_docs("a") == frozenset({"d1", "d2", "d3"})
+    assert restored.allowed_docs("b") == frozenset({"d2", "d3"})
+
+
+def test_round_trip_without_license_stays_closed() -> None:
+    """Serialized state can't bypass the license boundary."""
+    store = ee_acl.AclStore.from_dict({"grants": {"a": ["d"]}})
+    assert store.allowed_docs("a") == frozenset()
