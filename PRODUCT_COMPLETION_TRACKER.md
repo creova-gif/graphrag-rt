@@ -21,7 +21,7 @@ Repo: `creova-gif/graphrag-rt` · License: MIT core + `ee/` enterprise boundary.
 | Repository | PASS | README, CONTRIBUTING, SECURITY, CHANGELOG, LICENSE, PR template, CI + release workflows |
 | GitHub | PASS | Repo live; all work PR-numbered commits on main; see `docs/PR_REVIEW_LOG.md` |
 | Deployment | PASS | `graphrag-rt 0.2.0` + `0.2.1` live on PyPI via trusted publishing; both install-verified from clean env |
-| Early traction | IN PROGRESS | Demo workflow = CLI quickstart (verified); pilot program defined (`docs/DESIGN_PARTNERS.md`), Discussions enabled + seeded, outreach drafts in `docs/outreach/` |
+| Early traction | IN PROGRESS | Pilot program defined (`docs/DESIGN_PARTNERS.md`), Discussions enabled + seeded, outreach drafts in `docs/outreach/`. Readiness-audit P0s landed (PR-44): `--embedder openai` semantic retrieval, `JsonlSource` SaaS-export path, `acl` CLI + `query --principal`, `examples/` walkthroughs |
 
 ## Moats (docs/strategy/moat_register.yaml)
 
