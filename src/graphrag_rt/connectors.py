@@ -21,6 +21,7 @@ into.
 """
 from __future__ import annotations
 
+import json
 import tarfile
 import time
 import zipfile
@@ -271,3 +272,42 @@ class ArchiveSource:
         except (OSError, RuntimeError, EOFError) as exc:
             return SourceDocument(doc_id, "", at=0.0, error=repr(exc))
         return SourceDocument(doc_id, text, at)
+
+
+class JsonlSource:
+    """Generic manifest connector: indexes a JSONL file, one object per
+    document: ``{"id": "...", "text": "...", "at": optional-float}``.
+
+    This is the escape-hatch connector for systems without a shipped
+    adapter — any export script (Notion API, Drive, Confluence, a
+    database dump) can emit JSONL and sync through the standard seam:
+    changed ``id`` re-ingests via paragraph diff, a missing ``id``
+    propagates delete, malformed lines are per-document errors.
+
+    A missing file raises (total-source failure — no delete
+    propagation, same contract as ``FilesystemSource``).
+    """
+
+    def __init__(self, path: str | Path, source_id: str = "jsonl") -> None:
+        self._path = Path(path)
+        self.source_id = source_id
+
+    def fetch(self) -> Iterable[SourceDocument]:
+        if not self._path.is_file():
+            raise FileNotFoundError(f"manifest missing: {self._path}")
+        with self._path.open(encoding="utf-8") as fh:
+            for lineno, line in enumerate(fh, 1):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    obj = json.loads(line)
+                    doc_id = f"{self.source_id}:{obj['id']}"
+                    yield SourceDocument(
+                        doc_id, str(obj["text"]), float(obj.get("at", 0.0))
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    yield SourceDocument(
+                        f"{self.source_id}:line{lineno}", "", at=0.0,
+                        error=f"malformed line {lineno}: {exc}",
+                    )

@@ -335,3 +335,116 @@ def test_cli_arg_overrides_env(tmp_path, monkeypatch):
     assert main([*argv, "add", "d1", str(doc), "--at", "1.0"]) == 0
     assert arg_idx.exists() and arg_jrn.exists()
     assert not env_idx.exists()
+
+
+def _run_acl(idx: Path, journal: Path, acl: Path, *argv: str) -> int:
+    return main(
+        ["--index", str(idx), "--journal", str(journal), "--acl", str(acl), *argv]
+    )
+
+
+def test_sync_jsonl_manifest(tmp_path, capsys) -> None:
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    manifest = tmp_path / "export.jsonl"
+    manifest.write_text(
+        '{"id": "t1", "text": "refund dispute runbook for chargebacks"}\n'
+        '{"id": "t2", "text": "unrelated deploy notes"}\n'
+    )
+    assert _run(idx, journal, "sync", str(manifest)) == 0
+    out = capsys.readouterr().out
+    assert "2 seen" in out
+    assert _run(idx, journal, "query", "dispute") == 0
+    assert "jsonl:t1" in capsys.readouterr().out
+
+
+def test_embedder_openai_without_key_errors(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    with pytest.raises(SystemExit, match="api_key"):
+        main(
+            [
+                "--index", str(idx), "--journal", str(journal),
+                "--embedder", "openai", "query", "x",
+            ]
+        )
+
+
+def test_acl_grant_show_offboard(tmp_path, capsys) -> None:
+    pytest.importorskip("ee.acl")
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    acl = tmp_path / "acl.json"
+
+    assert _run_acl(idx, journal, acl, "acl", "grant", "alice", "fs:d") == 0
+    assert _run_acl(idx, journal, acl, "acl", "show") == 0
+    out = capsys.readouterr().out
+    assert "grant alice fs:d" in out
+
+    # store persisted + journaled
+    assert json.loads(acl.read_text())["grants"]["alice"] == ["fs:d"]
+    assert "acl.grant" in journal.read_text()
+
+    assert _run_acl(idx, journal, acl, "acl", "offboard", "alice") == 0
+    capsys.readouterr()
+    assert _run_acl(idx, journal, acl, "--json", "acl", "show") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["grants"] == {}
+    assert "acl.offboard" in journal.read_text()
+
+
+def test_acl_role_grant_flow(tmp_path, capsys) -> None:
+    pytest.importorskip("ee.acl")
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    acl = tmp_path / "acl.json"
+
+    assert _run_acl(idx, journal, acl, "acl", "grant-role", "readers", "fs:a") == 0
+    assert _run_acl(idx, journal, acl, "acl", "assign", "bob", "readers") == 0
+    capsys.readouterr()
+    assert _run_acl(idx, journal, acl, "--json", "acl", "show", "bob") == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["roles"]["bob"] == ["readers"]
+    assert data["role_grants"]["readers"] == ["fs:a"]
+
+
+def test_query_principal_unlicensed_denies_all(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    pytest.importorskip("ee.acl")
+    monkeypatch.delenv("SORVEX_LICENSE_KEY", raising=False)
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    acl = tmp_path / "acl.json"
+    doc = tmp_path / "d.txt"
+    doc.write_text("alpha beacon paragraph")
+    _run(idx, journal, "add", "fs:d", str(doc), "--at", "1.0")
+    capsys.readouterr()
+
+    assert _run_acl(idx, journal, acl, "acl", "grant", "alice", "fs:d") == 0
+    capsys.readouterr()
+    assert _run_acl(idx, journal, acl, "query", "beacon", "--principal", "alice") == 0
+    captured = capsys.readouterr()
+    assert "no hits" in captured.out
+    assert "fail-closed" in captured.err
+
+
+def test_query_principal_licensed_restricts(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    pytest.importorskip("ee.acl")
+    monkeypatch.setenv("SORVEX_LICENSE_KEY", "svx_ent_" + "x" * 16)
+    idx = tmp_path / "i.json"
+    journal = tmp_path / "j.jsonl"
+    acl = tmp_path / "acl.json"
+    for name, text in [("a.txt", "alpha beacon a"), ("b.txt", "alpha beacon b")]:
+        (tmp_path / name).write_text(text)
+    _run(idx, journal, "add", "fs:a", str(tmp_path / "a.txt"), "--at", "1.0")
+    _run(idx, journal, "add", "fs:b", str(tmp_path / "b.txt"), "--at", "2.0")
+    _run_acl(idx, journal, acl, "acl", "grant", "alice", "fs:a")
+    capsys.readouterr()
+
+    assert _run_acl(idx, journal, acl, "query", "beacon", "--principal", "alice") == 0
+    out = capsys.readouterr().out
+    assert "fs:a" in out and "fs:b" not in out

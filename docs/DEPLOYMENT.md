@@ -20,6 +20,10 @@ library: `import graphrag_rt`, `ee.acl` for the governance layer.
 |---|---|---|
 | `--index` / `--journal` | CLI args | paths to state files; override `GRAPHRAG_INDEX` / `GRAPHRAG_JOURNAL` env vars, which override cwd-relative defaults |
 | `SORVEX_LICENSE_KEY` | env | gates `ee/`; unset = OSS core only (deny-all ACL) |
+| `GRAPHRAG_EMBEDDER` | env | `hash` (default, offline) or `openai` (semantic) — same effect as `--embedder` |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` | env | required/base URL for `--embedder openai`; compatible endpoints (Ollama, vLLM) work via `OPENAI_BASE_URL` |
+| `GRAPHRAG_EMBED_MODEL` / `GRAPHRAG_EMBED_DIM` | env | embedder model/dim (defaults `text-embedding-3-small` / `1536`). One index must keep one embedder — switching = fresh sync |
+| `GRAPHRAG_ACL` | env | ACL store path; `--acl` overrides (default `acl.json`) |
 | `AclStore` grants/roles | integrator code | serialize via `to_dict()`/`from_dict()`; store beside the index |
 
 ## Encryption / transport

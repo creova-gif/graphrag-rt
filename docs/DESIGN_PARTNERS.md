@@ -41,7 +41,10 @@ integration.
 
 - Direct engineering attention — your issues are the roadmap.
 - Influence over API surface before 1.0 freezes it.
-- A no-cost `SORVEX_LICENSE_KEY` for the pilot period unlocking `ee/`
+- `ee/` access for the pilot period — set `SORVEX_LICENSE_KEY` to a
+  value starting `svx_ent_` (24+ chars). Plain disclosure: the gate is
+  an honor-system boundary marker, not cryptography — the real pilot
+  value is the fail-closed ACL enforcement behind it
   features: pre-retrieval document ACLs.
 - A named deployment in the changelog if you want the publicity
   (opt-in only, never claimed without consent).

@@ -5,6 +5,25 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `OpenAICompatibleEmbedder` — stdlib-only adapter for any
+  OpenAI-compatible `/embeddings` API (OpenAI, Ollama, vLLM, LiteLLM);
+  `--embedder hash|openai` CLI flag + `GRAPHRAG_EMBEDDER`,
+  `GRAPHRAG_EMBED_MODEL`, `GRAPHRAG_EMBED_DIM`, `OPENAI_BASE_URL` env
+  vars. Semantic retrieval is now reachable from the shipped CLI.
+- `JsonlSource` connector — indexes a JSONL manifest
+  (`{"id","text","at"}` per line), the escape-hatch path for any SaaS
+  export; `sync FILE.jsonl` auto-selects it.
+- `acl` CLI subcommand — `grant`/`revoke`/`assign`/`unassign`/
+  `grant-role`/`revoke-role`/`offboard`/`show` over a persisted
+  `--acl` store (`GRAPHRAG_ACL`), all journaled; `query --principal P`
+  runs retrieval through the fail-closed `ee/` ACL view.
+- `docs/CONNECTORS.md` connector tutorial, `examples/` end-to-end
+  walkthroughs (quickstart, JSONL sync, semantic embedder, ACLs).
+- Dimension-mismatch guard: a query vector whose dim differs from
+  stored vectors fails loudly instead of scoring garbage.
+
 ## [0.2.3] — 2026-12-29
 
 ### Changed

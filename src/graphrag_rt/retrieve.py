@@ -153,6 +153,11 @@ def _cosine(
         v = index.vector(cid)
         if v is None:
             continue
+        if len(q) != len(v):
+            raise ValueError(
+                f"embedder dim {len(q)} != stored vector dim {len(v)} — "
+                "re-ingest the corpus with the same embedder"
+            )
         s = sum(a * b for a, b in zip(q, v, strict=True))
         if s > 0.0:
             out[cid] = s
