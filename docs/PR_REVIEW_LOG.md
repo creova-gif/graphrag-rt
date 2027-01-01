@@ -23,3 +23,4 @@ verification evidence in place of a GitHub PR + approval.
 | PR-42 | 5ea49ce | actions/setup-python v7 (dependabot intent) | matrix CI green | merged |
 | PR-43 | 6a00493 | GRAPHRAG_INDEX/JOURNAL env fallbacks for state paths | 136 tests, arg>env>default covered | merged |
 | PR-44 | 2068d86 | design-partner P0s — OpenAI-compatible embedder + --embedder flag, JsonlSource connector, acl CLI + query --principal, CONNECTORS.md, examples/, dim-mismatch guard | 148 tests, ruff, mypy strict, gate ok, ee-less invariant | merged |
+| PR-45 | 0d59891 | release 0.2.4 — PR-44 batch to PyPI | 148 tests, matrix CI green | merged |
