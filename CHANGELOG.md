@@ -5,6 +5,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.4] — 2027-01-01
+
 ### Added
 
 - `OpenAICompatibleEmbedder` — stdlib-only adapter for any
