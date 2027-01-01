@@ -240,3 +240,38 @@ def test_archive_namespaced_like_fs(tmp_path: Path) -> None:
     docs = list(src.fetch())
     assert docs[0].doc_id == "release-2026-12:sub/d.txt"
     assert docs[0].at > 0  # zip member mtime is real
+
+
+def test_jsonl_source_manifest(tmp_path: Path) -> None:
+    from graphrag_rt.connectors import JsonlSource
+
+    manifest = tmp_path / "export.jsonl"
+    manifest.write_text(
+        '{"id": "t1", "text": "alpha runbook"}\n'
+        '{"id": "t2", "text": "beta runbook", "at": 5.0}\n'
+        "garbage line\n"
+    )
+    docs = list(JsonlSource(manifest).fetch())
+    assert docs[0].doc_id == "jsonl:t1" and docs[0].text == "alpha runbook"
+    assert docs[1].at == 5.0
+    assert docs[2].error is not None and "line 3" in docs[2].error
+
+
+def test_jsonl_source_missing_file_is_total_failure(tmp_path: Path) -> None:
+    import pytest
+
+    from graphrag_rt.connectors import JsonlSource
+
+    with pytest.raises(FileNotFoundError):
+        list(JsonlSource(tmp_path / "nope.jsonl").fetch())
+
+
+def test_sync_jsonl_end_to_end(tmp_path: Path) -> None:
+    from graphrag_rt.connectors import JsonlSource
+
+    manifest = tmp_path / "export.jsonl"
+    manifest.write_text('{"id": "t1", "text": "alpha beacon para"}\n')
+    idx, emb = InMemoryIndex(), HashEmbedder()
+    rep = sync_index(idx, emb, JsonlSource(manifest))
+    assert rep.docs_seen == 1 and rep.chunks_added == 1
+    assert idx.doc_ids() == {"jsonl:t1"}

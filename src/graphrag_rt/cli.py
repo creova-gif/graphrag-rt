@@ -19,6 +19,8 @@ Commands:
 - ``stats``                   index and journal counters
 - ``audit-verify``            verify the journal hash chain (exit 1 on break)
 - ``verify``                  load the snapshot, verify its checksum
+- ``acl <action>``            document ACLs — grant/revoke/assign/offboard
+                              (requires the ``ee/`` governance layer)
 
 Exit codes: 0 success, 1 error / broken chain, 2 usage (argparse).
 """
@@ -29,8 +31,10 @@ import json
 import os
 import sys
 import time
+import types
 from dataclasses import asdict
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from graphrag_rt import __version__
 from graphrag_rt.audit import AuditJournal
@@ -38,13 +42,21 @@ from graphrag_rt.connectors import (
     ArchiveSource,
     DocumentSource,
     FilesystemSource,
+    JsonlSource,
     sync_index,
 )
-from graphrag_rt.embeddings import HashEmbedder
+from graphrag_rt.embeddings import (
+    EmbeddingProvider,
+    HashEmbedder,
+    OpenAICompatibleEmbedder,
+)
 from graphrag_rt.index import InMemoryIndex
 from graphrag_rt.ingest import forget_document, ingest_document
 from graphrag_rt.models import Chunk
 from graphrag_rt.retrieve import ALL_CHANNELS, retrieve
+
+if TYPE_CHECKING:
+    from ee.acl import AclStore
 
 
 def _load_index(path: Path) -> InMemoryIndex:
@@ -96,12 +108,53 @@ def _emit_json(args: argparse.Namespace, obj: object) -> bool:
     return True
 
 
+def _embedder_for(args: argparse.Namespace) -> EmbeddingProvider:
+    """Resolve the embedder. One index must stay on one embedder —
+    mixing dims corrupts cosine retrieval."""
+    if args.embedder == "openai":
+        try:
+            return OpenAICompatibleEmbedder.from_env()
+        except ValueError as exc:
+            raise SystemExit(f"error: {exc}")
+    return HashEmbedder()
+
+
+def _ee_acl() -> types.ModuleType:
+    """Import ``ee.acl`` lazily — the open-core invariant requires core
+    to work when ``ee/`` is absent, so this cannot be a top-level import
+    (documented exception to the no-inline-imports rule)."""
+    try:
+        import ee.acl as mod
+    except ImportError:
+        raise SystemExit(
+            "error: acl commands require the ee/ governance layer "
+            "(available in the source repo, not the OSS wheel)"
+        )
+    return mod
+
+
+def _acl_store(args: argparse.Namespace) -> tuple[AclStore, AuditJournal]:
+    """Load (or start) the persisted ACL store at ``--acl``."""
+    ee_acl = _ee_acl()
+    journal = _load_journal(args.journal)
+    path = Path(args.acl)
+    if path.exists():
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            store = ee_acl.AclStore.from_dict(payload, journal=journal)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise SystemExit(f"error: acl store {path} failed to load: {exc}")
+    else:
+        store = ee_acl.AclStore(journal=journal)
+    return store, journal
+
+
 def _cmd_add(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
     text = Path(args.file).read_text(encoding="utf-8")
     at = args.at if args.at is not None else time.time()
-    rep = ingest_document(index, HashEmbedder(), args.doc_id, text, at=at,
+    rep = ingest_document(index, _embedder_for(args), args.doc_id, text, at=at,
                           journal=journal)
     _save_index(index, args.index)
     _save_journal(journal, args.journal)
@@ -117,6 +170,8 @@ def _cmd_add(args: argparse.Namespace) -> int:
 def _source_for(path: str) -> DocumentSource:
     p = Path(path)
     if p.is_file():
+        if p.suffix == ".jsonl":
+            return JsonlSource(p)
         return ArchiveSource(p)
     return FilesystemSource(p)
 
@@ -126,7 +181,7 @@ def _cmd_sync(args: argparse.Namespace) -> int:
     journal = _load_journal(args.journal)
     report = sync_index(
         index,
-        HashEmbedder(),
+        _embedder_for(args),
         _source_for(args.dir),
         at=args.at,
         journal=journal,
@@ -148,12 +203,22 @@ def _cmd_sync(args: argparse.Namespace) -> int:
 def _cmd_query(args: argparse.Namespace) -> int:
     index = _load_index(args.index)
     journal = _load_journal(args.journal)
+    if args.principal:
+        ee_acl = _ee_acl()
+        store, journal = _acl_store(args)
+        if not ee_acl.has_enterprise_license():
+            print(
+                "note: SORVEX_LICENSE_KEY unset — fail-closed, "
+                f"{args.principal} sees nothing",
+                file=sys.stderr,
+            )
+        index = ee_acl.acl_view(index, store, args.principal)
     channels = (
         tuple(args.channels.split(",")) if args.channels else ALL_CHANNELS
     )
     hits = retrieve(
         index,
-        HashEmbedder(),
+        _embedder_for(args),
         args.text,
         top_k=args.top_k,
         at=args.at,
@@ -371,6 +436,76 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_acl(args: argparse.Namespace) -> int:
+    store, journal = _acl_store(args)
+    path = Path(args.acl)
+
+    def _need(*names: str) -> list[str]:
+        vals = [args.subject, args.object]
+        if any(v is None for v in vals[: len(names)]):
+            raise SystemExit(
+                f"error: acl {args.action} requires "
+                + " and ".join(names)
+            )
+        return vals[: len(names)]
+
+    match args.action:
+        case "grant":
+            p, d = _need("PRINCIPAL", "DOC")
+            store.grant(p, d)
+        case "revoke":
+            p, d = _need("PRINCIPAL", "DOC")
+            store.revoke(p, d)
+        case "assign":
+            p, r = _need("PRINCIPAL", "ROLE")
+            store.assign(p, r)
+        case "unassign":
+            p, r = _need("PRINCIPAL", "ROLE")
+            store.unassign(p, r)
+        case "grant-role":
+            r, d = _need("ROLE", "DOC")
+            store.grant_role(r, d)
+        case "revoke-role":
+            r, d = _need("ROLE", "DOC")
+            store.revoke_role(r, d)
+        case "offboard":
+            (p,) = _need("PRINCIPAL")
+            store.remove_principal(p)
+        case "show":
+            data = store.to_dict()
+            if args.subject:
+                data = {
+                    "grants": {
+                        args.subject: data["grants"].get(args.subject, [])
+                    },
+                    "roles": {
+                        args.subject: data["roles"].get(args.subject, [])
+                    },
+                    "role_grants": data["role_grants"],
+                }
+            if _emit_json(args, data):
+                return 0
+            for p, docs in sorted(data["grants"].items()):
+                for d in docs:
+                    print(f"grant {p} {d}")
+            for p, roles in sorted(data["roles"].items()):
+                for r in roles:
+                    print(f"assign {p} {r}")
+            for r, docs in sorted(data["role_grants"].items()):
+                for d in docs:
+                    print(f"grant-role {r} {d}")
+            return 0
+
+    _atomic_write(path, json.dumps(store.to_dict(), sort_keys=True))
+    _save_journal(journal, args.journal)
+    if _emit_json(args, {"ok": True, "action": args.action,
+                         "subject": args.subject, "object": args.object}):
+        return 0
+    rest = f" {args.object}" if args.object else ""
+    print(f"acl {args.action} {args.subject}{rest} — journaled")
+    return 0
+
+
 def _banner(as_json: bool = False) -> str:
     """Welcome screen for bare ``graphrag-rt`` — brand law: name stays
     lowercase, verdigris accent lives in the top-right cell only."""
@@ -395,6 +530,7 @@ def _banner(as_json: bool = False) -> str:
         "  diff · history        what changed; one chunk's timeline\n"
         "  forget · compact      erasure path: tombstone, then destroy\n"
         "  verify · audit-verify integrity-check both state files\n"
+        "  acl                   document ACLs (ee)\n"
         "\n"
         f"  {dim}graphrag-rt --help    full command reference{rst}\n"
     )
@@ -412,6 +548,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="audit journal path (default: GRAPHRAG_JOURNAL or audit.jsonl)")
     parser.add_argument("--json", action="store_true",
                         help="emit machine-readable JSON instead of text")
+    parser.add_argument(
+        "--embedder",
+        choices=["hash", "openai"],
+        default=os.environ.get("GRAPHRAG_EMBEDDER", "hash"),
+        help="embedding provider (default: GRAPHRAG_EMBEDDER or 'hash'; "
+        "'openai' = any OpenAI-compatible /embeddings API via OPENAI_API_KEY "
+        "+ optional OPENAI_BASE_URL). One index must keep one embedder.",
+    )
+    parser.add_argument(
+        "--acl",
+        type=Path,
+        default=Path(os.environ.get("GRAPHRAG_ACL", "acl.json")),
+        help="ACL store path (default: GRAPHRAG_ACL or acl.json)",
+    )
     sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("add", help="ingest a single document file")
@@ -435,7 +585,24 @@ def main(argv: list[str] | None = None) -> int:
                    help="print witness paths for graph-carried hits")
     p.add_argument("--expand", action="store_true",
                    help="expand query terms over suffix variants (bm25 only)")
+    p.add_argument("--principal", default=None,
+                   help="enforce document ACLs for this principal (ee)")
     p.set_defaults(func=_cmd_query)
+
+    p = sub.add_parser("acl",
+                       help="document ACLs (ee): grant/revoke/assign/offboard")
+    p.add_argument(
+        "action",
+        choices=[
+            "grant", "revoke", "assign", "unassign",
+            "grant-role", "revoke-role", "offboard", "show",
+        ],
+    )
+    p.add_argument("subject", nargs="?", default=None,
+                   help="principal, or role for grant-role/revoke-role")
+    p.add_argument("object", nargs="?", default=None,
+                   help="doc_id, or role for assign/unassign")
+    p.set_defaults(func=_cmd_acl)
 
     p = sub.add_parser("diff", help="chunk changes between two timestamps")
     p.add_argument("--from", dest="from_at", type=float, required=True)
